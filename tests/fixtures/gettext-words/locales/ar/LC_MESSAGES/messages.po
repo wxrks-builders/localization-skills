@@ -1,0 +1,35 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ar\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#, python-format
+msgid "Kept for %(days)s day"
+msgid_plural "Kept for %(days)s days"
+msgstr[0] "يُحفظ %(days)s يوم"
+msgstr[1] "يُحفظ ليوم واحد"
+msgstr[2] "يُحفظ ليومين"
+msgstr[3] "يُحفظ %(days)s أيام"
+msgstr[4] "يُحفظ %(days)s يومًا"
+msgstr[5] "يُحفظ %(days)s يوم"
+
+#, python-format
+msgid "Covers %(checked)s of %(total)s word"
+msgid_plural "Covers %(checked)s of %(total)s words"
+msgstr[0] "يغطي %(checked)s من %(total)s كلمة"
+msgstr[1] "يغطي %(checked)s من كلمة واحدة"
+msgstr[2] "يغطي كلمتين"
+msgstr[3] "يغطي %(checked)s من %(total)s كلمات"
+msgstr[4] "يغطي %(checked)s من %(total)s كلمة"
+msgstr[5] "يغطي %(checked)s من %(total)s كلمة"
+
+#, python-format
+msgid "%(n)s page"
+msgid_plural "%(n)s pages"
+msgstr[0] "لا صفحات"
+msgstr[1] "صفحة واحدة"
+msgstr[2] "صفحتان"
+msgstr[3] "%(n)s صفحات"
+msgstr[4] "%(n)s صفحة"
+msgstr[5] "%(n)s صفحة"

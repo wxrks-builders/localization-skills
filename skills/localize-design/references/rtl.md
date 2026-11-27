@@ -55,6 +55,10 @@ product name) sits at the edge of a phrase.
 - Phone numbers and other values that start with digits or `+` need an
   isolate (`<bdi>`, `dir="ltr"` on the element, or `BidiFormatter` on
   Android) or they render out of order.
+- Prices too: Arabic writes the dollar as "US$", and the neutral "$" can
+  move to the far side of the number ("$US 9"). Isolate the currency
+  symbol (`references/formatting.md` in localize-code has the code) and look
+  at every price on screen.
 - Don't insert Unicode control characters (RLM, LRM) by hand in messages
   unless a translator asks for them.
 

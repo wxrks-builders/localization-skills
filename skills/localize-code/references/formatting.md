@@ -38,6 +38,17 @@ new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(pri
 - Compact: `{ notation: 'compact' }` gives 1.2M in English, 123万 in
   Japanese, 1,2 Mio. in German.
 - Percent: `{ style: 'percent' }` gives %25 in Turkish and 25 % in French.
+- Right-to-left pages: Arabic writes the dollar as "US$", and the "$" is
+  neutral, so the bidi algorithm can carry it to the far side of the number
+  and the price reads "$US 9". Wrap the currency part in a left-to-right
+  isolate, then look at the price on screen:
+
+  ```js
+  new Intl.NumberFormat(locale, { style: 'currency', currency })
+    .formatToParts(price)
+    .map((p) => (p.type === 'currency' ? `\u2066${p.value}\u2069` : p.value))
+    .join('');
+  ```
 - Units: `{ style: 'unit', unit: 'kilometer-per-hour' }` gives 50 km/h.
 
 ## Dates and times

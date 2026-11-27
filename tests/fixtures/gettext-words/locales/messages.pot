@@ -1,0 +1,21 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#, python-format
+msgid "Kept for %(days)s day"
+msgid_plural "Kept for %(days)s days"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "Covers %(checked)s of %(total)s word"
+msgid_plural "Covers %(checked)s of %(total)s words"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(n)s page"
+msgid_plural "%(n)s pages"
+msgstr[0] ""
+msgstr[1] ""

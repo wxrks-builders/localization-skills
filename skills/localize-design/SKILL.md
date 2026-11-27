@@ -4,7 +4,7 @@ description: Designs and builds interfaces that hold up in every language. Layou
 license: MIT
 metadata:
   author: wxrks
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Localize design
@@ -112,7 +112,8 @@ stylesheet.
   neither (Chinese, Japanese, Korean, Arabic, Hebrew, Thai).
 - Line breaking: Korean wraps between words with `word-break: keep-all`;
   Japanese uses `line-break: strict` to keep punctuation off the start of a
-  line. Set `lang` so the browser applies each language's rules and
+  line, and `word-break: auto-phrase` on headings so a big line doesn't
+  split a word. Set `lang` so the browser applies each language's rules and
   hyphenation (`hyphens: auto` needs it).
 - Minimum sizes go up for dense scripts. 12px Chinese is hard to read; keep
   body text at 16px.

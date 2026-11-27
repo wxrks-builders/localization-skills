@@ -123,6 +123,36 @@ test('pseudo-locale turns a .pot into a fake-language .po with placeholders and 
   assert.match(po, /Plural-Forms: nplurals=2/);
 });
 
+test('check-i18n lets a gettext plural say its number in words, whatever the count is called', () => {
+  const { out } = run('gettext-words');
+  const snippets = out.findings.filter((f) => f.check === 'placeholder').map((f) => f.snippet);
+  assert.equal(snippets.length, 3, snippets.join('\n'));
+  assert.ok(!snippets.some((s) => s.includes('Kept for')), 'Arabic "one day" and "two days" are fine');
+  assert.equal(snippets.filter((s) => s.startsWith('ar "Covers')).length, 2, 'dropping two different placeholders is a bug');
+  assert.ok(snippets.some((s) => s.startsWith('ja "%(n)s page"')), 'a language with one form must show the number');
+});
+
+test('check-i18n reads a plural inside a select branch as ICU, not as {{name}}', () => {
+  const { out } = run('icu-select');
+  assert.equal(out.findings.length, 0, JSON.stringify(out.findings));
+});
+
+test('pseudo-locale keeps never-translate names and uses letters every font has', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pseudo-keep-'));
+  writeFileSync(join(dir, 'LOCALIZATION.md'), '# LOCALIZATION.md\n\n## Never translate\n\n- wxrks\n- Word Counter, Site to Markdown\n\n## Glossary\n');
+  mkdirSync(join(dir, 'messages'));
+  writeFileSync(join(dir, 'messages', 'en.json'), JSON.stringify({ a: 'Download a PDF from wxrks or Word Counter', b: 'wxrks' }));
+  const script = join(here, '../skills/localize-code/scripts/pseudo-locale.mjs');
+  const r = spawnSync(process.execPath, [script, join(dir, 'messages', 'en.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(readFileSync(join(dir, 'messages', 'en-XA.json'), 'utf8'));
+  assert.match(out.a, /\bwxrks\b/);
+  assert.match(out.a, /Word Counter/);
+  assert.ok(!/Download/.test(out.a), 'the other words still change');
+  assert.equal(out.b, '[wxrks]', 'a message that is only a name is still bracketed');
+  assert.ok(!/[ðÐ]/.test(pseudoMessage('Download PDF')), 'ð and Ð render blank in many web fonts');
+});
+
 test('check-i18n --strict fails when something needs fixing', () => {
   const { status } = run('vibe-app', '--strict');
   assert.equal(status, 1);

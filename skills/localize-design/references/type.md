@@ -69,6 +69,10 @@ body { font-family: var(--font-body); }
   browser uses it to choose line-breaking and hyphenation rules.
 - Japanese and Chinese break between characters, not at spaces. Keep
   `line-break: strict` so punctuation doesn't start a line.
+- A large Japanese heading can still split a word across lines
+  (コンテン|ツ). `word-break: auto-phrase` on headings breaks between
+  phrases where the browser supports it (Chrome and Edge 119 and later);
+  other browsers ignore it.
 - Korean uses spaces. `word-break: keep-all` wraps Korean between words
   instead of in the middle of them.
 - Thai and Lao have no spaces between words. Browsers break them with a

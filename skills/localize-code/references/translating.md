@@ -30,6 +30,26 @@ same five things. Prepare them before anyone translates a line.
 3. **You, the coding agent, drafting translations** that a person who speaks
    the language reviews. Rules below.
 
+## Check what comes back
+
+Send a small batch first and read what returns before you send the rest.
+
+- **Plurals and contexts.** Some platforms read ICU plural and select
+  branches, or gettext `msgid_plural` and `msgctxt`, as plain text. Branches
+  come back in English, plural forms collapse into one, and two messages that
+  differ only by context merge. If that happens, send each plural as whole
+  sentences with real numbers instead ("1 page", "3 pages", "11 pages",
+  enough numbers to cover every plural category of the target languages),
+  put the placeholder back where the number is, and rebuild the forms. A
+  form that covers more than one number must show the number, not spell it
+  out.
+- **Placeholders.** Every placeholder name comes back unchanged. A
+  translated name (`{crédits}` for `{credits}`) breaks the page.
+- **Names.** The never-translate list held.
+- **Notes.** Machine translation doesn't read translator notes. A message has
+  to come out right from its source text alone. If a note says "English here
+  means the visitor's language", make the language a placeholder instead.
+
 ## If you translate
 
 1. Read `LOCALIZATION.md`: glossary, never-translate list, tone, market.

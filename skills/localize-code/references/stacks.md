@@ -138,6 +138,33 @@ Wherever the stack lives, the shape is the same:
   comments starting with `Translators:`.
 - `LocaleMiddleware` and `i18n_patterns` for language prefixes in URLs.
 
+## Flask, FastAPI and other Babel apps
+
+- `pybabel extract -F babel.cfg --add-comments=Translators: -o messages.pot .`,
+  then `pybabel update -i messages.pot -d locales`.
+- Jinja's `i18n` extension with `newstyle=True`, so
+  `_('Hi %(name)s', name=user)` formats and escapes safely.
+- Compile with care. `pybabel compile` keeps an untranslated plural and fills
+  its forms with the English pair, so a language whose plural rule differs
+  from English picks the wrong one: Arabic shows "1 pages", Japanese "5 page".
+  Leave untranslated messages out instead, and gettext falls back to English
+  by English rules:
+
+  ```python
+  from babel.messages.mofile import write_mo
+  from babel.messages.pofile import read_po
+
+  def compile_catalog(po_path, mo_path, locale):
+      with open(po_path, 'rb') as f:
+          catalog = read_po(f, locale=locale)
+      for m in list(catalog):
+          forms = (m.string,) if isinstance(m.string, str) else tuple(m.string or ('',))
+          if m.id and (m.fuzzy or not all(forms)):
+              catalog.delete(m.id, context=m.context)
+      with open(mo_path, 'wb') as f:
+          write_mo(f, catalog)
+  ```
+
 ## Rails
 
 - `config/locales/{locale}.yml`, `t('.title')` lazy lookup in views,

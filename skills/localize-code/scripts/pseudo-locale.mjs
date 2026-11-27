@@ -21,13 +21,13 @@
 //
 // Zero dependencies. Node 18+. MIT license.
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join, basename, extname } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { dirname, join, basename, extname, resolve } from 'node:path';
 
 const ACCENTS = {
-  a: 'å', b: 'ƀ', c: 'ç', d: 'ð', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'î', j: 'ĵ', k: 'ķ', l: 'ļ', m: 'ɱ',
+  a: 'å', b: 'ƀ', c: 'ç', d: 'ď', e: 'é', f: 'ƒ', g: 'ĝ', h: 'ĥ', i: 'î', j: 'ĵ', k: 'ķ', l: 'ļ', m: 'ɱ',
   n: 'ñ', o: 'ö', p: 'þ', q: 'ǫ', r: 'ŕ', s: 'š', t: 'ţ', u: 'û', v: 'ṽ', w: 'ŵ', x: 'ẋ', y: 'ý', z: 'ž',
-  A: 'Å', B: 'Ɓ', C: 'Ç', D: 'Ð', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Î', J: 'Ĵ', K: 'Ķ', L: 'Ļ', M: 'Ṁ',
+  A: 'Å', B: 'Ɓ', C: 'Ç', D: 'Ď', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Î', J: 'Ĵ', K: 'Ķ', L: 'Ļ', M: 'Ṁ',
   N: 'Ñ', O: 'Ö', P: 'Þ', Q: 'Ǫ', R: 'Ŕ', S: 'Š', T: 'Ţ', U: 'Û', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž',
 };
 const VOWELS = new Set([...'aeiouAEIOU']);
@@ -44,7 +44,7 @@ export function expansionFor(length) {
 
 // Split a message into literal text and protected tokens. ICU arguments are
 // parsed so text inside plural/select branches is still pseudo-localized.
-export function tokenize(msg, inPlural = false) {
+export function tokenize(msg, inPlural = false, keep = []) {
   const out = [];
   let text = '';
   const flush = () => { if (text) { out.push({ t: 'text', v: text }); text = ''; } };
@@ -83,6 +83,8 @@ export function tokenize(msg, inPlural = false) {
       flush(); out.push({ t: 'raw', v: m[0] }); i += m[0].length; continue;
     }
     if (inPlural && ch === '#') { flush(); out.push({ t: 'raw', v: '#' }); i++; continue; }
+    const name = keep.find((k) => rest.startsWith(k) && !/[\p{L}\p{N}]/u.test(msg[i - 1] ?? '') && !/[\p{L}\p{N}]/u.test(msg[i + k.length] ?? ''));
+    if (name) { flush(); out.push({ t: 'raw', v: name, kept: true }); i += name.length; continue; }
     text += ch; i++;
   }
   flush();
@@ -138,12 +140,12 @@ function pseudoText(text, ratio, bidi) {
   return s;
 }
 
-function render(tokens, ratio, bidi) {
+function render(tokens, ratio, bidi, keep = []) {
   return tokens.map((tok) => {
     if (tok.t === 'text') return pseudoText(tok.v, ratio, bidi);
     if (tok.t === 'raw') return tok.v;
     const branches = tok.branches
-      .map((b) => `${b.selector} {${render(tokenize(b.message, tok.plural), ratio, bidi)}}`)
+      .map((b) => `${b.selector} {${render(tokenize(b.message, tok.plural, keep), ratio, bidi, keep)}}`)
       .join(' ');
     return `{${tok.name}, ${tok.type},${tok.prefix ? ' ' + tok.prefix.trim() : ''} ${branches}${tok.tail}}`;
   }).join('');
@@ -153,11 +155,12 @@ function visibleLength(tokens) {
   return tokens.reduce((n, t) => n + (t.t === 'text' ? t.v.length : t.t === 'icu' ? Math.max(...t.branches.map((b) => b.message.length)) : 0), 0);
 }
 
-export function pseudoMessage(msg, { expand = null, bidi = false } = {}) {
-  const tokens = tokenize(msg);
-  if (!tokens.some((t) => t.t !== 'raw') || !/[A-Za-z]/.test(msg)) return msg;
+export function pseudoMessage(msg, { expand = null, bidi = false, keep = [] } = {}) {
+  const names = [...keep].sort((a, b) => b.length - a.length);
+  const tokens = tokenize(msg, false, names);
+  if (!/[A-Za-z]/.test(msg) || !tokens.some((t) => t.t !== 'raw' || t.kept)) return msg;
   const ratio = expand ?? expansionFor(visibleLength(tokens));
-  const body = render(tokens, ratio, bidi);
+  const body = render(tokens, ratio, bidi, names);
   return bidi ? `‏[${body}]‏` : `[${body}]`;
 }
 
@@ -173,6 +176,24 @@ export function pseudoTree(node, opts) {
     return out;
   }
   return node;
+}
+
+// Names listed under "Never translate" in the nearest LOCALIZATION.md (this
+// folder or any above it) stay as written, the way they will in every real
+// language. One bullet may list several: "Crawl4AI, Playwright, Chromium".
+export function neverTranslate(from) {
+  for (let dir = resolve(from); ; dir = dirname(dir)) {
+    const file = join(dir, 'LOCALIZATION.md');
+    if (existsSync(file)) {
+      const nt = readFileSync(file, 'utf8').match(/^#{1,3}\s*never translate[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
+      if (!nt) return [];
+      return nt[1].split('\n')
+        .map((l) => l.match(/^\s*[-*]\s+`?([^`—–:(]+?)`?\s*(?:[—–:(].*)?$/)?.[1]?.trim())
+        .filter((t) => t && !/^\[.*\]$/.test(t))
+        .flatMap((t) => t.split(/,\s*/)).filter(Boolean);
+    }
+    if (dirname(dir) === dir) return [];
+  }
 }
 
 // ---------- gettext (.pot / .po) ----------
@@ -229,6 +250,8 @@ function main(argv) {
   const locale = opt('--locale') ?? (bidi ? 'ar-XB' : 'en-XA');
   const expand = opt('--expand') !== null ? Number(opt('--expand')) : null;
   if (expand !== null && !(expand >= 0)) { console.error('--expand takes a number such as 0.35'); process.exit(1); }
+  const keep = neverTranslate(dirname(src));
+  if (keep.length) console.log(`Keeping ${keep.length} names from LOCALIZATION.md as written: ${keep.slice(0, 6).join(', ')}${keep.length > 6 ? ', …' : ''}`);
   // gettext: messages.pot -> <locale>/LC_MESSAGES/messages.po beside it;
   // xx/LC_MESSAGES/messages.po -> <locale>/LC_MESSAGES/messages.po.
   if (/\.(pot|po)$/.test(src)) {
@@ -237,7 +260,7 @@ function main(argv) {
     const root = isPo ? dirname(dirname(dirname(src))) : dirname(src);
     const out = opt('--out') ?? join(root, ll, 'LC_MESSAGES', basename(src).replace(/\.pot?$/, '.po'));
     mkdirSync(dirname(out), { recursive: true });
-    const { text, count } = pseudoPo(readFileSync(src, 'utf8'), locale, { expand, bidi });
+    const { text, count } = pseudoPo(readFileSync(src, 'utf8'), locale, { expand, bidi, keep });
     writeFileSync(out, text);
     console.log(`Wrote ${out} (${count} messages, locale ${ll}${bidi ? ', right-to-left' : ''}).`);
     console.log(`Compile it (pybabel compile / compilemessages / msgfmt), add "${ll}" to the app's languages and switch to it. Plain English on screen is hardcoded text; a missing "]" means the layout cut a string.`);
@@ -254,7 +277,7 @@ function main(argv) {
   let data;
   try { data = JSON.parse(readFileSync(src, 'utf8')); }
   catch (e) { console.error(`Could not read ${src} as JSON: ${e.message}`); process.exit(1); }
-  const result = pseudoTree(data, { expand, bidi });
+  const result = pseudoTree(data, { expand, bidi, keep });
   if (result && typeof result === 'object' && '@@locale' in result) result['@@locale'] = locale; // ARB
   writeFileSync(out, JSON.stringify(result, null, 2) + '\n');
   let count = 0;

@@ -1,0 +1,3 @@
+{
+  "pages": "{answer, select, yes {{total, plural, other {#ページ}}} other {なし}}"
+}

@@ -12,7 +12,7 @@
     {
       "name": "localization-skills",
       "description": "Keep an app ready for every language while your agent builds it. localize-code and localize-design, plus a checker and a pseudo-locale generator.",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "source": "./",
       "category": "development",
       "homepage": "https://github.com/wxrks-builders/localization-skills",

@@ -4,7 +4,7 @@ description: Keeps an app ready for other languages while you build it, and does
 license: MIT
 metadata:
   author: wxrks
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Localize code
@@ -205,7 +205,8 @@ root with the path to this skill.
   language (`en-XA`) with accented, longer text in brackets, keeping every
   placeholder intact (`locales/en/translation.json` becomes
   `locales/en-XA/translation.json`; a gettext `messages.pot` becomes
-  `en_XA/LC_MESSAGES/messages.po`). Add `en-XA` to the app's list of
+  `en_XA/LC_MESSAGES/messages.po`). Names under "Never translate" in
+  `LOCALIZATION.md` stay as written. Add `en-XA` to the app's list of
   languages and switch to it. Any English you still see is hardcoded. Any
   text cut off or missing its brackets will break in German. Add `--bidi` to
   fake a right-to-left language (pair it with `dir="rtl"`).

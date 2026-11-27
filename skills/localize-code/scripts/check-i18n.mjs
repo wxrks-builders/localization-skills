@@ -62,7 +62,7 @@ if (locFile) {
   const tgt = md.match(/target languages?[^:\n]*:\s*(.+)/i);
   if (tgt) config.targets = tags(tgt[1].replace(/[`*]/g, '').replace(/\(.*?\)/g, ''));
   const nt = md.match(/^#{1,3}\s*never translate[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
-  if (nt) config.neverTranslate = nt[1].split('\n').map((l) => l.match(/^\s*[-*]\s+`?([^`—–:(]+?)`?\s*(?:[—–:(].*)?$/)?.[1]?.trim()).filter((t) => t && !/^\[.*\]$/.test(t));
+  if (nt) config.neverTranslate = nt[1].split('\n').map((l) => l.match(/^\s*[-*]\s+`?([^`—–:(]+?)`?\s*(?:[—–:(].*)?$/)?.[1]?.trim()).filter((t) => t && !/^\[.*\]$/.test(t)).flatMap((t) => t.split(/,\s*/)).filter(Boolean);
   // Parts of the app kept in one language on purpose (admin pages, internal tools):
   // a "## Not translated" section listing paths or globs, one per bullet.
   const kept = md.match(/^#{1,3}\s*not translated[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
@@ -419,7 +419,7 @@ function balanced(s) { let d = 0; for (const c of s.replace(/'[{}]'/g, '')) { if
 // placeholders: ICU argument names (recursing into plural/select branches), {{x}}, %s, %{x}, <tag>
 function placeholders(msg, acc = new Map()) {
   const bump = (k) => acc.set(k, (acc.get(k) ?? 0) + 1);
-  let s = msg.replace(/\{\{\s*([\w.-]+)[^}]*\}\}/g, (_, n) => { bump(`{{${n}}}`); return ' '; });
+  let s = msg.replace(/\{\{\s*([\w.-]+)[^{}]*\}\}/g, (_, n) => { bump(`{{${n}}}`); return ' '; });
   s = s.replace(/%(\d+\$)?[-+0#]*\d*(\.\d+)?[sdif@](?![A-Za-z])|%\{\w+\}|%\(\w+\)[sdif]/g, (m) => { bump(m.replace(/\.\d+|\d+(?=[sdif@])/, '')); return ' '; });
   s = s.replace(/<\/?([A-Za-z0-9_-]+)[^<>]*>/g, (m, n) => { bump(`<${n}>`); return ' '; });
   for (let i = 0; i < s.length; i++) {
@@ -595,15 +595,27 @@ for (const cat of catalogs.values()) {
       if (!done.length) { untranslated++; continue; }
       if (x.flags.has('fuzzy')) fuzzy++;
       // Plural entries carry one translation per form the language has.
-      if (x.msgid_plural !== undefined && nplurals && (x.msgstr.length < nplurals || done.length < nplurals)) add('plural-forms', path, 1, `${locale} "${x.msgid.slice(0, 40)}" has ${done.length} of ${nplurals} plural forms`);
-      x.msgstr.forEach((s, i) => {
-        if (!s) return;
-        const srcText = i > 0 && x.msgid_plural !== undefined ? x.msgid_plural : x.msgid;
-        const a = placeholderSet(srcText), b = placeholderSet(s);
-        const optional = x.msgid_plural !== undefined ? new Set(['%(count)s', '%(num)s', '%(n)s', '%d', '{count}', '{n}']) : new Set();
-        const lost = [...a].filter((p) => !b.has(p) && !optional.has(p)), unknown = [...b].filter((p) => !a.has(p) && !placeholderSet(x.msgid_plural ?? '').has(p));
-        if (lost.length || unknown.length) add('placeholder', path, 1, `${locale} "${x.msgid.slice(0, 40)}": ${lost.length ? 'missing ' + lost.join(' ') : ''}${lost.length && unknown.length ? '; ' : ''}${unknown.length ? 'unknown ' + unknown.join(' ') : ''}`);
-      });
+      const plural = x.msgid_plural !== undefined;
+      if (plural && nplurals && (x.msgstr.length < nplurals || done.length < nplurals)) add('plural-forms', path, 1, `${locale} "${x.msgid.slice(0, 40)}" has ${done.length} of ${nplurals} plural forms`);
+      const forms = x.msgstr.map((s, i) => {
+        if (!s) return null;
+        const a = placeholderSet(i > 0 && plural ? x.msgid_plural : x.msgid), b = placeholderSet(s);
+        return { lost: [...a].filter((p) => !b.has(p)), unknown: [...b].filter((p) => !a.has(p) && !placeholderSet(x.msgid_plural ?? '').has(p)) };
+      }).filter(Boolean);
+      // A plural form may say its number in words (Arabic "one day", "two
+      // days") and leave the count out, whatever the count is called. That's
+      // fine when it's the same one placeholder in every form that drops it
+      // and another form still shows the number.
+      const optional = new Set();
+      if (plural) {
+        const dropped = new Set(forms.flatMap((f) => f.lost));
+        const [only] = dropped;
+        if (dropped.size === 1 && forms.some((f) => !f.lost.includes(only))) optional.add(only);
+      }
+      for (const f of forms) {
+        const lost = f.lost.filter((p) => !optional.has(p));
+        if (lost.length || f.unknown.length) add('placeholder', path, 1, `${locale} "${x.msgid.slice(0, 40)}": ${lost.length ? 'missing ' + lost.join(' ') : ''}${lost.length && f.unknown.length ? '; ' : ''}${f.unknown.length ? 'unknown ' + f.unknown.join(' ') : ''}`);
+      }
     }
     if (untranslated) add('po-untranslated', path, 1, `${locale}: ${untranslated} of ${entries.length} untranslated (${Math.round((100 * (entries.length - untranslated)) / Math.max(1, entries.length))}% done)`);
     if (fuzzy) add('po-fuzzy', path, 1, `${locale}: ${fuzzy} fuzzy`);
