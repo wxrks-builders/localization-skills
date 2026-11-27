@@ -198,9 +198,11 @@ root with the path to this skill.
   heuristic: read each finding before changing code.
 - `node <skill>/scripts/pseudo-locale.mjs messages/en.json` writes a fake
   language (`en-XA`) with accented, longer text in brackets, keeping every
-  placeholder intact. Switch the app to it. Any English you still see is
-  hardcoded. Any text cut off or missing its brackets will break in German.
-  Add `--bidi` to fake a right-to-left language (pair it with `dir="rtl"`).
+  placeholder intact (`locales/en/translation.json` becomes
+  `locales/en-XA/translation.json`). Add `en-XA` to the app's list of
+  languages and switch to it. Any English you still see is hardcoded. Any
+  text cut off or missing its brackets will break in German. Add `--bidi` to
+  fake a right-to-left language (pair it with `dir="rtl"`).
 
 ## Before you say done
 

@@ -3,6 +3,7 @@
 // can see every screen as if it were translated before anyone translates it.
 //
 //   node pseudo-locale.mjs messages/en.json                 -> messages/en-XA.json
+//   node pseudo-locale.mjs locales/en/translation.json      -> locales/en-XA/translation.json
 //   node pseudo-locale.mjs messages/en.json --out x.json --locale en-XA
 //   node pseudo-locale.mjs messages/en.json --bidi          -> messages/ar-XB.json
 //   node pseudo-locale.mjs messages/en.json --expand 0.4    (flat 40% longer)
@@ -20,7 +21,7 @@
 //
 // Zero dependencies. Node 18+. MIT license.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, basename, extname } from 'node:path';
 
 const ACCENTS = {
@@ -186,7 +187,14 @@ function main(argv) {
   const locale = opt('--locale') ?? (bidi ? 'ar-XB' : 'en-XA');
   const expand = opt('--expand') !== null ? Number(opt('--expand')) : null;
   if (expand !== null && !(expand >= 0)) { console.error('--expand takes a number such as 0.35'); process.exit(1); }
-  const out = opt('--out') ?? join(dirname(src), `${locale}${extname(src) || '.json'}`);
+  // One folder per language (locales/en/translation.json) gets a sibling folder
+  // (locales/en-XA/translation.json); one file per language gets a sibling file.
+  const parent = basename(dirname(src));
+  const folderPerLanguage = /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/.test(parent);
+  const out = opt('--out') ?? (folderPerLanguage
+    ? join(dirname(dirname(src)), locale, basename(src))
+    : join(dirname(src), `${locale}${extname(src) || '.json'}`));
+  mkdirSync(dirname(out), { recursive: true });
   let data;
   try { data = JSON.parse(readFileSync(src, 'utf8')); }
   catch (e) { console.error(`Could not read ${src} as JSON: ${e.message}`); process.exit(1); }

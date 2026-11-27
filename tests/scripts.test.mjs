@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { pseudoMessage, tokenize, expansionFor } from '../skills/localize-code/scripts/pseudo-locale.mjs';
@@ -37,6 +38,17 @@ test('pseudo-locale makes short labels at least twice as long and brackets them'
   assert.ok(out.length - 2 >= 8, out);
   assert.equal(expansionFor(5), 1.0);
   assert.equal(expansionFor(100), 0.3);
+});
+
+test('pseudo-locale writes a sibling folder when each language has its own folder', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pseudo-'));
+  mkdirSync(join(dir, 'locales', 'en'), { recursive: true });
+  writeFileSync(join(dir, 'locales', 'en', 'translation.json'), JSON.stringify({ save: 'Save' }));
+  const script = join(here, '../skills/localize-code/scripts/pseudo-locale.mjs');
+  const r = spawnSync(process.execPath, [script, join(dir, 'locales', 'en', 'translation.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(readFileSync(join(dir, 'locales', 'en-XA', 'translation.json'), 'utf8'));
+  assert.match(out.save, /^\[.+\]$/);
 });
 
 test('pseudo-locale leaves strings without letters alone', () => {
