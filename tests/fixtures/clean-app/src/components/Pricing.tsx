@@ -6,6 +6,8 @@ export function Pricing({ plans, invoices }: Props) {
   const money = (cents: number, currency: string) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100);
   const overdue = invoices.filter((i) => i.overdue).length;
+  const heading = `${plans[0]?.name} · ${t('title')}`;
+  const footnote = ' · ' + t('trial.cta');
   return (
     <section className="ms-4 pe-2 text-start">
       <h1 className="text-balance">{t('title')}</h1>

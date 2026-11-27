@@ -1,4 +1,4 @@
-// Run with: node --test tests/
+// Run with: node --test (from the repository root)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -96,6 +96,18 @@ test('check-i18n reads Jinja templates and gettext catalogs, and skips what is l
   assert.equal(out.skippedOnPurpose, 1);
   assert.deepEqual(out.rtlInScope, ['ar']);
   assert.match(out.findings.find((f) => f.check === 'hardcoded-text').snippet, /Hardcoded English line here/);
+});
+
+test('check-i18n skips translate="no", lang="…", template expressions and separators', () => {
+  const { out } = run('flask-app');
+  const snippets = out.findings.map((f) => f.snippet).join('\n');
+  for (const skipped of ['/careers', 'staging', 'Start one', 'session=abc', 'you@example.com', 'Server health']) {
+    assert.ok(!snippets.includes(skipped), `flagged: ${skipped}`);
+  }
+  // The clean app joins a name and a translated title with " · ": layout, not a sentence.
+  assert.equal(run('clean-app').out.findings.length, 0);
+  // A comma is sentence glue: the vibe app's greeting + ', ' + name is still caught.
+  assert.equal(count(run('vibe-app').out, 'concatenation'), 1);
 });
 
 test('pseudo-locale turns a .pot into a fake-language .po with placeholders and both plural forms', () => {
