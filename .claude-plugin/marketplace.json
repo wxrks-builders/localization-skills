@@ -1,0 +1,22 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "wxrks",
+  "metadata": {
+    "description": "Localization skills for coding agents, from wxrks."
+  },
+  "owner": {
+    "name": "wxrks",
+    "url": "https://wxrks.com"
+  },
+  "plugins": [
+    {
+      "name": "localization-skills",
+      "description": "Keep an app ready for every language while your agent builds it. localize-code and localize-design, plus a checker and a pseudo-locale generator.",
+      "version": "1.0.0",
+      "source": "./",
+      "category": "development",
+      "homepage": "https://github.com/wxrks-builders/localization-skills",
+      "tags": ["i18n", "localization", "translation", "rtl", "design", "frontend"]
+    }
+  ]
+}

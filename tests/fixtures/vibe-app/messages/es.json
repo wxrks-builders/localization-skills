@@ -1,0 +1,10 @@
+{
+  "home": {
+    "welcome": "¡Bienvenido de nuevo, {nombre}!",
+    "overdue": "{count, plural, one {# factura vencida} other {# facturas vencidas}}",
+    "terms": "Acepta los <terms>términos</terms>"
+  },
+  "items_one": "{{count}} artículo",
+  "items_other": "{{count}} artículos",
+  "legacy": "Viejo"
+}

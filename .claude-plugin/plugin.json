@@ -1,0 +1,13 @@
+{
+  "name": "localization-skills",
+  "description": "Two skills that keep an app ready for every language while your agent builds it: localize-code (text out of components, ICU plurals, Intl formatting, routing, hreflang, translation files in sync) and localize-design (layouts that grow, right-to-left mirroring, fonts for every script, forms for every country). Includes a checker and a pseudo-locale generator.",
+  "version": "1.0.0",
+  "author": {
+    "name": "wxrks",
+    "url": "https://wxrks.com"
+  },
+  "homepage": "https://github.com/wxrks-builders/localization-skills",
+  "repository": "https://github.com/wxrks-builders/localization-skills",
+  "license": "MIT",
+  "keywords": ["i18n", "l10n", "localization", "internationalization", "translation", "rtl", "skills"]
+}

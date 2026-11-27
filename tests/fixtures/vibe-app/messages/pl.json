@@ -1,0 +1,10 @@
+{
+  "home": {
+    "welcome": "Witaj ponownie, {name}!",
+    "overdue": "{count, plural, one {# zaległa faktura} other {# zaległych faktur}}",
+    "terms": "Zaakceptuj <terms>warunki</terms>",
+    "title": "Invoices"
+  },
+  "items_one": "{{count}} element",
+  "items_other": "{{count}} elementów"
+}

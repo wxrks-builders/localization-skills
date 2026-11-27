@@ -1,0 +1,3 @@
+.card { margin-left: 12px; text-align: left; }
+[dir="rtl"] .card { margin-right: 12px; }
+.badge { position: absolute; right: 0; }

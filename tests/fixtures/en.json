@@ -1,0 +1,25 @@
+{
+  "pricing": {
+    "trial": { "cta": "Start free trial" },
+    "save": "Save",
+    "perMonth": "{price} per month, billed {cycle, select, yearly {once a year} other {every month}}",
+    "overdue": "{count, plural, =0 {No overdue invoices} one {# overdue invoice} other {# overdue invoices}}",
+    "terms": "By signing up you accept the <terms>terms of service</terms>.",
+    "discount": "Save 50% today"
+  },
+  "i18next": { "hello": "Hello {{name}}, welcome back", "items_one": "{{count}} item", "items_other": "{{count}} items", "nested": "See $t(pricing.save)" },
+  "printf": "Uploaded %1$d of %2$d files (%s)",
+  "rails": "Hi %{name}",
+  "python": "Hi %(name)s",
+  "vue": "@:pricing.save now",
+  "entity": "Terms &amp; conditions",
+  "ordinal": "You finished {place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}.",
+  "nestedIcu": "{gender, select, female {{count, plural, one {She has # file} other {She has # files}}} other {{count, plural, one {They have # file} other {They have # files}}}}",
+  "list": ["First", "Second"],
+  "@@locale": "en",
+  "@pricing": { "description": "ARB metadata stays" },
+  "_comment": "not translated",
+  "number": 42,
+  "empty": "",
+  "symbols": "→ 100%"
+}

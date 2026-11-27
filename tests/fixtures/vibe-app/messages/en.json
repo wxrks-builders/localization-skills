@@ -1,0 +1,10 @@
+{
+  "home": {
+    "welcome": "Welcome back, {name}!",
+    "overdue": "{count, plural, one {# overdue invoice} other {# overdue invoices}}",
+    "terms": "Accept the <terms>terms</terms>",
+    "title": "Invoices"
+  },
+  "items_one": "{{count}} item",
+  "items_other": "{{count}} items"
+}

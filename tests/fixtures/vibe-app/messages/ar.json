@@ -1,0 +1,14 @@
+{
+  "home": {
+    "welcome": "مرحبًا بعودتك، {name}!",
+    "overdue": "{count, plural, zero {لا فواتير متأخرة} one {فاتورة واحدة متأخرة} two {فاتورتان متأخرتان} few {# فواتير متأخرة} many {# فاتورة متأخرة} other {# فاتورة متأخرة}}",
+    "terms": "اقبل <terms>الشروط</terms>",
+    "title": "الفواتير"
+  },
+  "items_zero": "لا عناصر",
+  "items_one": "عنصر واحد",
+  "items_two": "عنصران",
+  "items_few": "{{count}} عناصر",
+  "items_many": "{{count}} عنصرًا",
+  "items_other": "{{count}} عنصر"
+}

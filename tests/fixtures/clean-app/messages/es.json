@@ -1,0 +1,10 @@
+{
+  "pricing": {
+    "title": "Elige el plan para tu equipo",
+    "overdue": "{count, plural, =0 {No hay facturas vencidas} one {# factura vencida} other {# facturas vencidas}}",
+    "trial": { "cta": "Empieza la prueba gratis" },
+    "issued": "Emitida el {date}",
+    "search": { "placeholder": "Buscar facturas" },
+    "hero": { "alt": "Una persona enviando una factura desde su portátil" }
+  }
+}
