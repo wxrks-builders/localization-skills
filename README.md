@@ -115,7 +115,7 @@ the end. Meanwhile `i18next` alone is downloaded 36 million times a week.
 People build multilingual apps, and their agents get no guidance. What each
 pack says is in [research/skill-packs-2026-11.md](research/skill-packs-2026-11.md),
 and the story is in the article
-[11 of the 20 Most Popular Agent Skill Packs Never Mention Another Language](https://wxrks.com/blog/localization-skills-for-vibe-coders).
+[11 of the 20 Top Agent Skill Packs Never Mention Another Language](https://wxrks.com/blog/localization-skills-for-vibe-coders).
 
 ## Next to the skills you already use
 
