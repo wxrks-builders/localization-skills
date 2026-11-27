@@ -175,10 +175,52 @@ export function pseudoTree(node, opts) {
   return node;
 }
 
+// ---------- gettext (.pot / .po) ----------
+export function parsePo(text) {
+  const out = [];
+  let e = null, key = null;
+  const unq = (q) => q.trim().slice(1, -1).replace(/\\(.)/g, (m, c) => ({ n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\' }[c] ?? c));
+  const start = () => { if (e && e.msgid !== undefined && !e.obsolete) out.push(e); e = { flags: [], msgstr: [] }; key = null; };
+  start();
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) { start(); continue; }
+    if (line.startsWith('#~')) { e.obsolete = true; continue; }
+    if (line.startsWith('#,')) { e.flags.push(...line.slice(2).split(',').map((f) => f.trim()).filter(Boolean)); continue; }
+    if (line.startsWith('#')) continue;
+    const m = line.match(/^(msgctxt|msgid_plural|msgid|msgstr)(?:\[(\d+)\])?\s+(".*")$/);
+    if (m) {
+      const [, k, idx, q] = m;
+      if (k === 'msgid' && e.msgid !== undefined) start();
+      if (k === 'msgstr') { key = ['msgstr', idx ? +idx : 0]; e.msgstr[key[1]] = unq(q); } else { key = [k]; e[k] = unq(q); }
+      continue;
+    }
+    if (line.startsWith('"') && key) { if (key[0] === 'msgstr') e.msgstr[key[1]] += unq(line); else e[key[0]] += unq(line); }
+  }
+  start();
+  return out;
+}
+const poq = (s) => '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t') + '"';
+export function pseudoPo(text, locale, opts) {
+  const entries = parsePo(text).filter((x) => x.msgid !== '');
+  const lines = ['msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"', `"Language: ${locale.replace('-', '_')}\\n"`, '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"', ''];
+  for (const x of entries) {
+    const flags = x.flags.filter((f) => f !== 'fuzzy');
+    if (flags.length) lines.push(`#, ${flags.join(', ')}`);
+    if (x.msgctxt !== undefined) lines.push(`msgctxt ${poq(x.msgctxt)}`);
+    lines.push(`msgid ${poq(x.msgid)}`);
+    if (x.msgid_plural !== undefined) {
+      lines.push(`msgid_plural ${poq(x.msgid_plural)}`, `msgstr[0] ${poq(pseudoMessage(x.msgid, opts))}`, `msgstr[1] ${poq(pseudoMessage(x.msgid_plural, opts))}`);
+    } else lines.push(`msgstr ${poq(pseudoMessage(x.msgid, opts))}`);
+    lines.push('');
+  }
+  return { text: lines.join('\n'), count: entries.length };
+}
+
 function main(argv) {
   const args = argv.slice(2);
   if (!args.length || args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: node pseudo-locale.mjs <source.json> [--out file] [--locale en-XA] [--expand 0.35] [--bidi]');
+    console.log('Usage: node pseudo-locale.mjs <source.json|messages.pot|xx/LC_MESSAGES/messages.po> [--out file] [--locale en-XA] [--expand 0.35] [--bidi]');
     process.exit(args.length ? 0 : 1);
   }
   const src = args[0];
@@ -187,6 +229,20 @@ function main(argv) {
   const locale = opt('--locale') ?? (bidi ? 'ar-XB' : 'en-XA');
   const expand = opt('--expand') !== null ? Number(opt('--expand')) : null;
   if (expand !== null && !(expand >= 0)) { console.error('--expand takes a number such as 0.35'); process.exit(1); }
+  // gettext: messages.pot -> <locale>/LC_MESSAGES/messages.po beside it;
+  // xx/LC_MESSAGES/messages.po -> <locale>/LC_MESSAGES/messages.po.
+  if (/\.(pot|po)$/.test(src)) {
+    const ll = locale.replace('-', '_');
+    const isPo = src.endsWith('.po') && basename(dirname(src)) === 'LC_MESSAGES';
+    const root = isPo ? dirname(dirname(dirname(src))) : dirname(src);
+    const out = opt('--out') ?? join(root, ll, 'LC_MESSAGES', basename(src).replace(/\.pot?$/, '.po'));
+    mkdirSync(dirname(out), { recursive: true });
+    const { text, count } = pseudoPo(readFileSync(src, 'utf8'), locale, { expand, bidi });
+    writeFileSync(out, text);
+    console.log(`Wrote ${out} (${count} messages, locale ${ll}${bidi ? ', right-to-left' : ''}).`);
+    console.log(`Compile it (pybabel compile / compilemessages / msgfmt), add "${ll}" to the app's languages and switch to it. Plain English on screen is hardcoded text; a missing "]" means the layout cut a string.`);
+    return;
+  }
   // One folder per language (locales/en/translation.json) gets a sibling folder
   // (locales/en-XA/translation.json); one file per language gets a sibling file.
   const parent = basename(dirname(src));

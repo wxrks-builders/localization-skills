@@ -41,8 +41,8 @@ if (!existsSync(ROOT)) { console.error(`No such directory: ${ROOT}`); process.ex
 
 // ---------- constants ----------
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'coverage', 'vendor', 'Pods', 'DerivedData', 'target', '__snapshots__', 'storybook-static']);
-const CODE_EXT = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro', '.html', '.htm']);
-const TEMPLATE_EXT = new Set(['.jsx', '.tsx', '.vue', '.svelte', '.astro', '.html', '.htm']);
+const CODE_EXT = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.vue', '.svelte', '.astro', '.html', '.htm', '.jinja', '.jinja2', '.j2', '.njk', '.twig']);
+const TEMPLATE_EXT = new Set(['.jsx', '.tsx', '.vue', '.svelte', '.astro', '.html', '.htm', '.jinja', '.jinja2', '.j2', '.njk', '.twig']);
 const STYLE_EXT = new Set(['.css', '.scss', '.sass', '.less']);
 const RTL_LANGS = new Set(['ar', 'he', 'iw', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi', 'dv', 'ckb']);
 const LOCALE_RE = /^[a-z]{2,3}(?:[-_](?:[A-Z][a-z]{3}|[A-Za-z]{2}|\d{3}|[A-Za-z0-9]{5,8}))*$/;
@@ -50,7 +50,7 @@ const PSEUDO = new Set(['en-XA', 'ar-XB', 'en_XA', 'ar_XB', 'qps-ploc', 'qps-plo
 const MESSAGE_DIR_HINT = /(^|\/)(locales?|messages|i18n|lang|langs|translations|l10n|dictionaries)(\/|$)/i;
 
 // ---------- project config from LOCALIZATION.md ----------
-const config = { source: null, targets: [], neverTranslate: [] };
+const config = { source: null, targets: [], neverTranslate: [], notTranslated: [] };
 const locFile = ['LOCALIZATION.md', 'localization.md', 'docs/LOCALIZATION.md'].map((p) => join(ROOT, p)).find(existsSync);
 if (locFile) {
   const md = readFileSync(locFile, 'utf8');
@@ -63,7 +63,13 @@ if (locFile) {
   if (tgt) config.targets = tags(tgt[1].replace(/[`*]/g, '').replace(/\(.*?\)/g, ''));
   const nt = md.match(/^#{1,3}\s*never translate[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
   if (nt) config.neverTranslate = nt[1].split('\n').map((l) => l.match(/^\s*[-*]\s+`?([^`—–:(]+?)`?\s*(?:[—–:(].*)?$/)?.[1]?.trim()).filter((t) => t && !/^\[.*\]$/.test(t));
+  // Parts of the app kept in one language on purpose (admin pages, internal tools):
+  // a "## Not translated" section listing paths or globs, one per bullet.
+  const kept = md.match(/^#{1,3}\s*not translated[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|(?![\s\S]))/im);
+  if (kept) config.notTranslated = kept[1].split('\n').map((l) => l.match(/^\s*[-*]\s+`?([^`\s]+)`?/)?.[1]).filter((g) => g && /[/*.]/.test(g) && !/^\[.*\]$/.test(g));
 }
+const globRe = (g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\u0000/g, '(?:.*/)?') + '$');
+const NOT_TRANSLATED = config.notTranslated.map(globRe);
 const SOURCE = value('--source') ?? config.source ?? 'en';
 
 // ---------- findings ----------
@@ -97,6 +103,8 @@ const CHECKS = {
   'empty':            ['check', 'Empty translations', 'Translate them or remove them so the fallback applies.'],
   'same-as-source':   ['check', 'Translations identical to the source', 'Probably untranslated (fine for brand names and words that are the same).'],
   'stale':            ['check', 'Translations made from an older source text', 'The source changed after translation. Re-translate or review.'],
+  'po-untranslated':  ['check', 'gettext messages without a translation', 'They show in the source language until translated. Send the catalog for translation.'],
+  'po-fuzzy':         ['check', 'gettext messages marked fuzzy', 'Fuzzy entries are skipped at runtime. Review them and remove the flag.'],
 };
 const findings = [];
 const add = (check, file, line, snippet) => findings.push({ check, severity: CHECKS[check][0], file: relative(ROOT, file) || basename(file), line, snippet: String(snippet ?? '').replace(/\s+/g, ' ').trim().slice(0, 90) });
@@ -155,6 +163,12 @@ function templateSource(file, src) {
     return blank(src.slice(0, start)) + m[0] + blank(src.slice(start + m[0].length));
   }
   let s = src;
+  // Jinja, Django, Nunjucks and Twig: text inside translation blocks is already
+  // marked for translation, and comments are not shown to anyone.
+  s = blankBlocks(s, /\{%-?\s*(trans|blocktrans|blocktranslate)\b[\s\S]*?\{%-?\s*end(trans|blocktrans|blocktranslate)\s*-?%\}/g);
+  s = blankBlocks(s, /\{%-?\s*translate\b[\s\S]*?%\}/g);
+  s = blankBlocks(s, /\{#[\s\S]*?#\}/g);
+  s = blankBlocks(s, /<%[\s\S]*?%>/g); // ERB / EJS tags
   if (ext === '.astro') s = s.replace(/^---[\s\S]*?\n---/, (m) => blank(m));
   if (ext !== '.jsx' && ext !== '.tsx') s = blankBlocks(s, /<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi);
   else s = blankBlocks(s, /<style\b[^>]*>[\s\S]*?<\/style>/gi);
@@ -162,13 +176,14 @@ function templateSource(file, src) {
 }
 
 // ---------- code checks ----------
-let scannedCode = 0;
+let scannedCode = 0, skippedOnPurpose = 0;
 const detectedLocales = new Set();
 
 for (const file of files) {
   const ext = extname(file);
   if (!CODE_EXT.has(ext) && !STYLE_EXT.has(ext)) continue;
   if (/\.min\.(js|css)$|\.d\.ts$/.test(file) || isTest(file)) continue;
+  if (NOT_TRANSLATED.some((re) => re.test(relative(ROOT, file)))) { skippedOnPurpose++; continue; }
   let src;
   try { src = readFileSync(file, 'utf8'); } catch { continue; }
   scannedCode++;
@@ -465,6 +480,86 @@ for (const set of sets.values()) {
   }
 }
 
+// ---------- gettext catalogs (.po / .pot): Python, Django, Flask, PHP, C ----------
+function parsePo(text) {
+  const out = [];
+  let e = null, key = null;
+  const unq = (q) => q.trim().slice(1, -1).replace(/\\(.)/g, (m, c) => ({ n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\' }[c] ?? c));
+  const start = () => { if (e && e.msgid !== undefined && !e.obsolete) out.push(e); e = { flags: new Set(), msgstr: [] }; key = null; };
+  start();
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) { start(); continue; }
+    if (line.startsWith('#~')) { e.obsolete = true; continue; }
+    if (line.startsWith('#,')) { line.slice(2).split(',').forEach((f) => e.flags.add(f.trim())); continue; }
+    if (line.startsWith('#')) continue;
+    const m = line.match(/^(msgctxt|msgid_plural|msgid|msgstr)(?:\[(\d+)\])?\s+(".*")$/);
+    if (m) {
+      const [, k, idx, q] = m;
+      if (k === 'msgid' && e.msgid !== undefined) start();
+      if (k === 'msgstr') { key = ['msgstr', idx ? +idx : 0]; e.msgstr[key[1]] = unq(q); } else { key = [k]; e[k] = unq(q); }
+      continue;
+    }
+    if (line.startsWith('"') && key) { if (key[0] === 'msgstr') e.msgstr[key[1]] += unq(line); else e[key[0]] += unq(line); }
+  }
+  start();
+  return out;
+}
+const poKey = (x) => `${x.msgctxt ?? ''}\u0004${x.msgid}`;
+const catalogs = new Map(); // root|domain -> { root, domain, pot, files: Map(locale -> path) }
+for (const file of files) {
+  const m = file.match(/^(.*)\/([^/]+)\/LC_MESSAGES\/([^/]+)\.po$/);
+  if (m && isLocaleCode(m[2])) {
+    const k = `${m[1]}|${m[3]}`;
+    if (!catalogs.has(k)) catalogs.set(k, { root: m[1], domain: m[3], files: new Map() });
+    catalogs.get(k).files.set(m[2].replace('_', '-'), file);
+  }
+}
+for (const cat of catalogs.values()) {
+  const potPath = [join(cat.root, `${cat.domain}.pot`), join(cat.root, 'messages.pot')].find(existsSync);
+  const pot = potPath ? parsePo(readFileSync(potPath, 'utf8')).filter((x) => x.msgid !== '') : null;
+  const potKeys = pot ? new Set(pot.map(poKey)) : null;
+  for (const [locale, path] of cat.files) {
+    if (PSEUDO.has(locale)) continue;
+    detectedLocales.add(locale);
+    localeFiles++;
+    const all = parsePo(readFileSync(path, 'utf8'));
+    const header = all.find((x) => x.msgid === '');
+    const entries = all.filter((x) => x.msgid !== '');
+    const nplurals = +((header?.msgstr[0] || '').match(/nplurals\s*=\s*(\d+)/)?.[1] || 0);
+    let untranslated = 0, fuzzy = 0;
+    for (const x of entries) {
+      const done = x.msgstr.filter((s) => s && s.length);
+      if (!done.length) { untranslated++; continue; }
+      if (x.flags.has('fuzzy')) fuzzy++;
+      // Plural entries carry one translation per form the language has.
+      if (x.msgid_plural !== undefined && nplurals && (x.msgstr.length < nplurals || done.length < nplurals)) add('plural-forms', path, 1, `${locale} "${x.msgid.slice(0, 40)}" has ${done.length} of ${nplurals} plural forms`);
+      x.msgstr.forEach((s, i) => {
+        if (!s) return;
+        const srcText = i > 0 && x.msgid_plural !== undefined ? x.msgid_plural : x.msgid;
+        const a = placeholderSet(srcText), b = placeholderSet(s);
+        const optional = x.msgid_plural !== undefined ? new Set(['%(count)s', '%(num)s', '%(n)s', '%d', '{count}', '{n}']) : new Set();
+        const lost = [...a].filter((p) => !b.has(p) && !optional.has(p)), unknown = [...b].filter((p) => !a.has(p) && !placeholderSet(x.msgid_plural ?? '').has(p));
+        if (lost.length || unknown.length) add('placeholder', path, 1, `${locale} "${x.msgid.slice(0, 40)}": ${lost.length ? 'missing ' + lost.join(' ') : ''}${lost.length && unknown.length ? '; ' : ''}${unknown.length ? 'unknown ' + unknown.join(' ') : ''}`);
+      });
+    }
+    if (untranslated) add('po-untranslated', path, 1, `${locale}: ${untranslated} of ${entries.length} untranslated (${Math.round((100 * (entries.length - untranslated)) / Math.max(1, entries.length))}% done)`);
+    if (fuzzy) add('po-fuzzy', path, 1, `${locale}: ${fuzzy} fuzzy`);
+    if (potKeys) {
+      const have = new Set(entries.map(poKey));
+      const missing = [...potKeys].filter((k) => !have.has(k));
+      const extra = [...have].filter((k) => !potKeys.has(k));
+      if (missing.length) add('missing-key', path, 1, `${locale}: ${missing.length} messages from ${basename(potPath)} are missing (update the catalog: pybabel update / makemessages)`);
+      if (extra.length) add('extra-key', path, 1, `${locale}: ${extra.length} messages no longer in ${basename(potPath)}`);
+    }
+  }
+  for (const t of config.targets) {
+    if (t === SOURCE || PSEUDO.has(t)) continue;
+    const has = [...cat.files.keys()].some((l) => l.toLowerCase() === t.toLowerCase() || l.toLowerCase() === t.toLowerCase().split('-')[0]);
+    if (!has) add('missing-file', join(cat.root, t, 'LC_MESSAGES', `${cat.domain}.po`), 1, `${relative(ROOT, cat.root)} has no ${t} catalog`);
+  }
+}
+
 // Right-to-left in scope makes physical CSS a real bug.
 const inScope = new Set([SOURCE, ...config.targets, ...[...detectedLocales].filter((l) => !PSEUDO.has(l))].map((l) => l.toLowerCase().split(/[-_]/)[0]));
 const rtlInScope = [...inScope].filter((l) => RTL_LANGS.has(l));
@@ -480,10 +575,10 @@ const fixCount = findings.filter((f) => f.severity === 'fix').length;
 const checkCount = findings.length - fixCount;
 
 if (JSON_OUT) {
-  console.log(JSON.stringify({ root: ROOT, source: SOURCE, targets: config.targets, detectedLocales: [...detectedLocales], rtlInScope, scannedFiles: scannedCode, localeFiles, summary: { fix: fixCount, check: checkCount }, findings }, null, 2));
+  console.log(JSON.stringify({ root: ROOT, source: SOURCE, targets: config.targets, detectedLocales: [...detectedLocales], rtlInScope, scannedFiles: scannedCode, skippedOnPurpose, localeFiles, summary: { fix: fixCount, check: checkCount }, findings }, null, 2));
 } else {
   const locales = [...new Set([SOURCE, ...config.targets, ...detectedLocales])];
-  console.log(`check-i18n: ${fixCount} to fix, ${checkCount} to check · ${scannedCode} code files and ${localeFiles} locale files scanned`);
+  console.log(`check-i18n: ${fixCount} to fix, ${checkCount} to check · ${scannedCode} code files and ${localeFiles} locale files scanned${skippedOnPurpose ? ` · ${skippedOnPurpose} left out on purpose (Not translated in LOCALIZATION.md)` : ''}`);
   console.log(`locales: ${locales.join(', ')}${locFile ? ' (from LOCALIZATION.md and files)' : ' (no LOCALIZATION.md found)'}${rtlInScope.length ? ` · right-to-left in scope: ${rtlInScope.join(', ')}` : ''}`);
   for (const sev of ['fix', 'check']) {
     for (const check of order) {

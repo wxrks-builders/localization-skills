@@ -23,6 +23,13 @@ short and true. Delete the hints in brackets as you fill it in.
 - Content from the database: [table content_translations, or none]
 - Images with text: [where the templates live, or none]
 
+## Not translated
+
+Parts of the app that stay in the source language on purpose (admin pages,
+internal tools), as paths or globs. The checker skips them.
+
+- [app/templates/admin_*.html]
+
 ## Never translate
 
 Names that stay exactly as written in every language.

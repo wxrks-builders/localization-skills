@@ -194,12 +194,16 @@ root with the path to this skill.
   sentences, English-only plurals, hand-built prices and dates, physical
   CSS that breaks right-to-left layouts, missing `lang`, Enter handlers that
   break Japanese and Chinese input, ASCII-only validation, and missing keys,
-  broken placeholders and missing plural forms across locale files. It is a
+  broken placeholders and missing plural forms across locale files (JSON,
+  ARB and gettext `.po`, with coverage per language). It understands Jinja
+  and Django `{% trans %}` blocks, and skips anything listed under "Not
+  translated" in `LOCALIZATION.md` (admin pages, internal tools). It is a
   heuristic: read each finding before changing code.
 - `node <skill>/scripts/pseudo-locale.mjs messages/en.json` writes a fake
   language (`en-XA`) with accented, longer text in brackets, keeping every
   placeholder intact (`locales/en/translation.json` becomes
-  `locales/en-XA/translation.json`). Add `en-XA` to the app's list of
+  `locales/en-XA/translation.json`; a gettext `messages.pot` becomes
+  `en_XA/LC_MESSAGES/messages.po`). Add `en-XA` to the app's list of
   languages and switch to it. Any English you still see is hardcoded. Any
   text cut off or missing its brackets will break in German. Add `--bidi` to
   fake a right-to-left language (pair it with `dir="rtl"`).

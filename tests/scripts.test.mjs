@@ -88,6 +88,29 @@ test('check-i18n reports nothing on the clean app, and --strict passes', () => {
   assert.equal(status, 0);
 });
 
+test('check-i18n reads Jinja templates and gettext catalogs, and skips what is left out on purpose', () => {
+  const { out } = run('flask-app');
+  const expected = { 'hardcoded-text': 1, 'missing-key': 1, 'placeholder': 1, 'plural-forms': 1, 'extra-key': 1, 'po-untranslated': 1, 'po-fuzzy': 1 };
+  for (const [check, n] of Object.entries(expected)) assert.equal(count(out, check), n, check);
+  assert.equal(out.findings.length, Object.values(expected).reduce((a, b) => a + b, 0), JSON.stringify(out.findings, null, 1));
+  assert.equal(out.skippedOnPurpose, 1);
+  assert.deepEqual(out.rtlInScope, ['ar']);
+  assert.match(out.findings.find((f) => f.check === 'hardcoded-text').snippet, /Hardcoded English line here/);
+});
+
+test('pseudo-locale turns a .pot into a fake-language .po with placeholders and both plural forms', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pseudo-po-'));
+  mkdirSync(join(dir, 'locales'), { recursive: true });
+  writeFileSync(join(dir, 'locales', 'messages.pot'), readFileSync(join(here, 'fixtures/flask-app/locales/messages.pot'), 'utf8'));
+  const script = join(here, '../skills/localize-code/scripts/pseudo-locale.mjs');
+  const r = spawnSync(process.execPath, [script, join(dir, 'locales', 'messages.pot')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const po = readFileSync(join(dir, 'locales', 'en_XA', 'LC_MESSAGES', 'messages.po'), 'utf8');
+  assert.match(po, /msgstr\[1\] "\[%\(count\)s [^"]+\]"/);
+  assert.match(po, /msgstr "\[[^"]*%\(name\)s\]"/);
+  assert.match(po, /Plural-Forms: nplurals=2/);
+});
+
 test('check-i18n --strict fails when something needs fixing', () => {
   const { status } = run('vibe-app', '--strict');
   assert.equal(status, 1);

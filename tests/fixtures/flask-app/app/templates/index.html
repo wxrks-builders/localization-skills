@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<body>
+  <h1>{{ _("Count the words on any website") }}</h1>
+  <p>{% trans %}Paste a URL and we count every page.{% endtrans %}</p>
+  <p>{% trans count=n %}One page{% pluralize %}{{ count }} pages{% endtrans %}</p>
+  {# A comment with English words that nobody sees #}
+  <p>Hardcoded English line here</p>
+  <span>Word Counter</span>
+</body>
+</html>
