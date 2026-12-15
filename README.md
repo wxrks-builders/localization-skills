@@ -126,6 +126,10 @@ breaking a glossary that says "Passwort". It now counts inflected and
 compound forms apart from exact ones, and treats a term with a noun entry
 and a verb entry as one term.
 
+An agency can run it for each client and keep the result current. The
+package in [`examples/agency`](examples/agency) shows where the extracted
+terms and voice go once a person has confirmed them.
+
 It is a first version. Spanish drops the pronoun, so for Spanish the
 script also reads the commands that open a sentence ("Guarda" or
 "Guarde"). It does not read verbs in Portuguese, Italian, Polish or
