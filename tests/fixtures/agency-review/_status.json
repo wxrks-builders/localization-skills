@@ -1,0 +1,10 @@
+{
+  "de-DE": {
+    "nav.memory": { "status": "approved", "source": "Translation memory", "by": "Anna" },
+    "nav.glossary": { "status": "approved", "source": "Glossary", "by": "Anna" },
+    "home.lede": { "status": "draft", "source": "wxrks reads your translation memory and your glossary before it suggests a word." },
+    "home.agent": { "status": "draft", "source": "Sous-Chef applies the tone you set to every project." },
+    "home.score": { "status": "draft", "source": "Smells gives each segment a score." },
+    "home.mt": { "status": "draft", "source": "Machine translation writes the first draft." }
+  }
+}

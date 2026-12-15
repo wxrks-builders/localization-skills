@@ -1,0 +1,13 @@
+{
+  "name": "your-agency",
+  "description": "Language skills your-agency maintains for its clients.",
+  "owner": { "name": "your-agency" },
+  "plugins": [
+    {
+      "name": "wxrks-language-skills",
+      "source": "./",
+      "description": "The client's glossary, names, tone per language and review method, with the two open localization skills.",
+      "version": "1.1.0"
+    }
+  ]
+}

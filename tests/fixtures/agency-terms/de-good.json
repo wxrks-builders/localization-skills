@@ -1,0 +1,10 @@
+{
+  "nav": { "memory": "Translation Memory", "glossary": "Glossar" },
+  "home": {
+    "lede": "wxrks liest Ihr Translation Memory und Ihr Glossar, bevor es ein Wort vorschlägt.",
+    "agent": "Sous-Chef wendet den von Ihnen festgelegten Ton auf jedes Projekt an.",
+    "score": "Smells gibt jedem Segment einen Confidence Score.",
+    "mt": "Maschinelle Übersetzung schreibt den ersten Entwurf.",
+    "views": "Öffnen Sie die Translation Memory-Ansicht."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "nav": { "memory": "Memorias de traducción", "glossary": "Glosario" },
+  "home": {
+    "lede": "wxrks lee tus memorias de traducción y tu glosario antes de sugerir una palabra.",
+    "agent": "Sous-Chef aplica el tono que definiste a cada proyecto.",
+    "score": "Smells da a cada segmento un Confidence Score.",
+    "mt": "La traducción automática escribe el primer borrador.",
+    "views": "Abre la vista de la memoria de traducción."
+  }
+}
