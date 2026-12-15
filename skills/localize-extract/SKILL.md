@@ -170,6 +170,12 @@ style guides, or the translation team has QA rules. Copy
 - `references/checks.md`: length limits, forbidden terms, tag and
   placeholder rules, and anything else the TMS checks before delivery.
 
+Some agents may not write into their own skills folder, above all when
+they run unattended. If the write is refused, do not work around it. Write
+the same files to `project-language-skill/` at the project root, point
+`LOCALIZATION.md` there, and give the user the one command that moves the
+folder into place (`mv project-language-skill .claude/skills/<project>-language`).
+
 ## Keeping it current
 
 The TMS stays the source. `LOCALIZATION.md` and the project skill are a

@@ -719,6 +719,8 @@ const EVERYDAY = {
 };
 for (const k of Object.keys(EVERYDAY)) EVERYDAY[k] = new Set(EVERYDAY[k].split(' '));
 export function inSourceLanguage(block, source, lang) {
+  // On a page in another script, a block with none of that script is still in the source language.
+  if (isNonLatin(lang) && !isNonLatin(source)) return !SCRIPTS[base(lang)].test(block) && (block.match(/\p{sc=Latin}{2,}/gu) || []).length >= 2;
   const a = EVERYDAY[base(source)], b = EVERYDAY[base(lang)];
   if (!a || !b || base(source) === base(lang)) return false;
   const toks = block.toLowerCase().match(/[\p{L}]+/gu) || [];
@@ -742,10 +744,14 @@ export function siteNames(byLang, { min = 3 } = {}) {
   }
   const rows = [];
   for (const [name, c] of counts) {
-    const present = langs.filter((l) => (c[l] || 0) >= min);
-    if (present.length < langs.length) continue;
-    const strong = strongLangs.some((l) => (c[l] || 0) >= min);
-    if (/^[a-z0-9]+$/.test(name) && !strong && (opens[name]?.size || 0) < langs.length) continue;
+    // Each language has its own pages, so one thin sample must not hide a name: it has to appear in
+    // every language, and at least a few times in two thirds of them.
+    if (langs.some((l) => !c[l])) continue;
+    if (langs.filter((l) => c[l] >= min).length < Math.ceil((langs.length * 2) / 3)) continue;
+    const strong = strongLangs.some((l) => c[l] >= 1);
+    // A lowercase word is a name only on strong evidence: a few uses in every language, and sentences
+    // that start with it, in every language or in half of them when another script kept it too.
+    if (/^[a-z0-9]+$/.test(name) && (langs.some((l) => c[l] < min) || (opens[name]?.size || 0) < (strong ? Math.ceil(langs.length / 2) : langs.length))) continue;
     rows.push({ name, uses: Math.min(...langs.map((l) => c[l])), strong, per: c });
   }
   const longer = rows.filter((r) => /\s/.test(r.name));
