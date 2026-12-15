@@ -1,0 +1,6 @@
+{
+  "name": "wxrks-language-skills",
+  "description": "Localization skills for one client, maintained by its translation agency: the two open localization skills, the agency's review method, and the client's glossary, names and tone per language.",
+  "version": "1.1.0",
+  "author": { "name": "your-agency" }
+}

@@ -1,0 +1,10 @@
+{
+  "nav": { "memory": "Translation memory", "glossary": "Glossary" },
+  "home": {
+    "lede": "wxrks reads your translation memory and your glossary before it suggests a word.",
+    "agent": "Sous-Chef applies the tone you set to every project.",
+    "score": "Smells gives each segment a Confidence Score.",
+    "mt": "Machine translation writes the first draft.",
+    "views": "Open the translation memory view."
+  }
+}

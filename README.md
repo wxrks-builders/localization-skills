@@ -138,6 +138,16 @@ translations, routes them to the people who review each language, and opens
 a pull request. We made these skills because that last step goes much better
 when the first ones were done right.
 
+## For translation agencies
+
+A coding agent doesn't know a client's glossary, the names that never get
+translated, or whether the brand says du or Sie. An agency that holds those
+decisions can keep them in a third skill and share it with the client's
+developers. [`examples/agency`](examples/agency) is a worked package with
+the two skills here as the base, a skill for the agency's review method, a
+skill for one client's terms and tone, and a check that fails the build when
+a translation doesn't use the approved term.
+
 ## What's inside
 
 ```
@@ -152,6 +162,7 @@ skills/
     SKILL.md
     references/                   text length, rtl, type, forms, images and symbols
 examples/LOCALIZATION.md          a filled example
+examples/agency/                  an agency's package for one client: review method, glossary, terminology check
 research/                         what the most popular skill packs say about languages
 tests/                            node --test tests/scripts.test.mjs
 ```
