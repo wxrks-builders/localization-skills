@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { pseudoMessage, tokenize, expansionFor } from '../skills/localize-code/scripts/pseudo-locale.mjs';
-import { analyze, compare, toMarkdown, parseTmx, parseTbx, glossaryFromCsv, measureFormality, readText, mdBlocks } from '../skills/localize-extract/scripts/extract-evidence.mjs';
+import { analyze, compare, toMarkdown, parseTmx, parseTbx, parseXliff, glossaryFromCsv, glossaryUse, usesInflected, measureFormality, measureCommands, readText, mdBlocks } from '../skills/localize-extract/scripts/extract-evidence.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checker = join(here, '../skills/localize-code/scripts/check-i18n.mjs');
@@ -301,4 +301,71 @@ test('extract-evidence reads gettext catalogs and XLIFF as a translation memory'
   assert.deepEqual(Object.keys(r.languages), ['de', 'fr-FR']);
   assert.equal(r.languages['fr-FR'].formality.leading, 'vous');
   assert.equal(r.languages.de.formality.leading, 'Sie');
+});
+
+test('extract-evidence reads Spanish commands, where the verb carries the form of address', () => {
+  const memory = measureCommands('es', [
+    { src: 'Save your changes', text: 'Guarda los cambios' },
+    { src: 'Try again. Open the file.', text: 'Inténtalo de nuevo. Abre el archivo.' },
+    { src: 'Saves a copy every minute', text: 'Guarda una copia cada minuto' },
+    { src: 'Select a language', text: 'Seleccione un idioma' },
+    { src: 'Oops! Something went wrong', text: '¡Vaya! Algo salió mal' },
+    { src: 'Download complete', text: 'Descarga completada' },
+  ]);
+  assert.deepEqual(memory.counts, { 'tú': 2, usted: 1 }, 'a description in the third person and a noun are not commands');
+  const site = measureCommands('es', [{ text: '¿Listo? Haga clic en Guardar.' }, { text: 'Empieza gratis' }]);
+  assert.deepEqual(site.counts, { 'tú': 1, usted: 1 });
+  assert.equal(measureCommands('de', [{ text: 'Speichern Sie die Datei' }]), null, 'Spanish only, for now');
+  const md = toMarkdown(analyze({ inputs: [fx('memory.tmx')] }));
+  assert.match(md, /Commands at the start of a sentence/);
+});
+
+test('extract-evidence counts an inflected or compound glossary wording apart from an exact one', () => {
+  assert.ok(usesInflected('Ihre gespeicherten Passwörter', 'Passwort', 'de'));
+  assert.ok(usesInflected('In privatem Tab öffnen', 'Privater Tab', 'de'));
+  assert.ok(usesInflected('alle anderen Website-Daten', 'Websitedaten', 'de'));
+  assert.ok(!usesInflected('Anmelden', 'signieren', 'de'));
+  assert.ok(!usesInflected('ワークスペースを開きます', 'ワーク', 'ja'), 'no stems in a language without spaces');
+  const rows = glossaryUse({ de: [{ src: 'Your saved passwords', tgt: 'Ihre gespeicherten Passwörter' }, { src: 'Enter the password', tgt: 'Passwort eingeben' }, { src: 'Forgot password?', tgt: 'Kennwort vergessen?' }] },
+    [{ terms: { en: ['password'], de: ['Passwort'] }, note: '', status: {} }], 'en');
+  assert.deepEqual([rows[0].perLang.de.followed, rows[0].perLang.de.inflected, rows[0].perLang.de.uses], [1, 1, 3]);
+  assert.match(rows[0].perLang.de.miss.target, /Kennwort/);
+});
+
+test('extract-evidence reads a termbase the way real ones are written: nested term groups, part of speech, one term in two entries', () => {
+  const tbx = `<martif type="TBX" xml:lang="en-US"><text><body>
+    <termEntry id="c1"><descrip type="context">Send a report.</descrip>
+      <langSet xml:lang="en-US"><ntig><termGrp><term>report</term><termNote type="partOfSpeech">noun</termNote></termGrp></ntig>
+        <descripGrp><descrip type="definition">a written account</descrip></descripGrp></langSet>
+      <langSet xml:lang="de"><ntig><termGrp><term>Bericht</term></termGrp></ntig></langSet></termEntry>
+    <termEntry id="c2">
+      <langSet xml:lang="en-US"><ntig><termGrp><term>report</term><termNote type="partOfSpeech">verb</termNote></termGrp></ntig></langSet>
+      <langSet xml:lang="de"><ntig><termGrp><term>melden</term></termGrp></ntig></langSet></termEntry>
+  </body></text></martif>`;
+  const entries = parseTbx(tbx);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].note, 'a written account', 'the definition, not the example sentence');
+  const rows = glossaryUse({ de: [{ src: 'Send report', tgt: 'Bericht senden' }, { src: 'Report a problem', tgt: 'Problem melden' }] }, entries, 'en-US');
+  assert.equal(rows.length, 1, 'one row per source term');
+  assert.equal(rows[0].pos, 'noun, verb');
+  assert.deepEqual(rows[0].perLang.de.wanted, ['Bericht', 'melden']);
+  assert.deepEqual([rows[0].perLang.de.followed, rows[0].perLang.de.uses], [2, 2]);
+});
+
+test('extract-evidence reads a glossary CSV with en and de columns and a part of speech, and XLIFF as an app builder writes it', () => {
+  const entries = glossaryFromCsv('en,de,pos,description\naccount,Konto,noun,Einzahl\n"action hook",Action-Hook,noun,\nactivate,aktivieren,verb,\nactivate,aktiviere,verb,\n');
+  assert.equal(entries.length, 4);
+  assert.deepEqual(entries[0], { terms: { en: ['account'], de: ['Konto'] }, note: 'Einzahl', status: {}, pos: 'noun' });
+  const rows = glossaryUse({}, entries, 'en');
+  assert.deepEqual(rows.find((r) => r.term === 'activate').perLang.de.wanted, ['aktivieren', 'aktiviere']);
+  const xliff = `<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file original="a.strings" source-language="en-US" target-language="de" datatype="plaintext"><header><tool tool-id="x"/></header><body>
+    <trans-unit id="1" xml:space="preserve"><source>Open in New Tab</source><target state="translated">In neuem Tab öffnen</target><note>Menu item</note></trans-unit>
+    <trans-unit id="2" xml:space="preserve"><source>Not yet</source><note>No target here</note></trans-unit></body></file>
+  <file original="b.strings" source-language="en-US" target-language="de" datatype="plaintext"><body>
+    <trans-unit id="3" xml:space="preserve"><source>Tap &amp; hold</source><target>Tippen &amp; halten</target></trans-unit></body></file>
+</xliff>`;
+  const pairs = parseXliff(xliff);
+  assert.deepEqual(pairs.map((p) => [p.src, p.tgt, p.lang]), [['Open in New Tab', 'In neuem Tab öffnen', 'de'], ['Tap & hold', 'Tippen & halten', 'de']]);
 });

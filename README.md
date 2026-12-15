@@ -118,11 +118,20 @@ translation writes two ways, which the skill reported as a question. The
 script's first run scored 21: it did not see a Latin name written next to
 Japanese or Korean characters. That is fixed and tested.
 
-It is a first version. It does not read verbs, so a language that marks
-formality only in verb endings shows few markers. It measures Arabic,
-Hebrew, Polish and Turkish formality not at all. On a website it finds
-voice and names, not terms. Everything it writes is marked as measured
-until a person who speaks the language confirms it.
+We also ran it on public files it had never seen: an open source app's
+XLIFF files in four languages, the project's termbase in TBX, its style
+guides, and another project's glossary in CSV. All of them parsed on the
+first try. The glossary check did not hold up: it counted "Passwörter" as
+breaking a glossary that says "Passwort". It now counts inflected and
+compound forms apart from exact ones, and treats a term with a noun entry
+and a verb entry as one term.
+
+It is a first version. Spanish drops the pronoun, so for Spanish the
+script also reads the commands that open a sentence ("Guarda" or
+"Guarde"). It does not read verbs in Portuguese, Italian, Polish or
+Turkish yet, and it does not measure Arabic or Hebrew formality at all. On
+a website it finds voice and names, not terms. Everything it writes is
+marked as measured until a person who speaks the language confirms it.
 
 ## Two scripts
 

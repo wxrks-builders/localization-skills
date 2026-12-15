@@ -22,10 +22,17 @@ the same segment.
 - **Below that**: write both numbers and ask. Read the examples of the
   minority form first. They are often not what they seem: a "usted" that
   is really "su" meaning "its", or a quoted sentence.
-- **Verbs carry the form too**, and the script does not read verbs. A
-  Spanish memory with few pronouns can show 15 marked segments out of 800.
-  Open the samples and read ten imperatives: "Guarda" is tú, "Guarde" is
-  usted.
+- **Verbs carry the form too.** For Spanish the script counts the
+  commands that open a sentence, from a list of about a hundred verbs that
+  interfaces use: "Guarda" is tú, "Guarde" is usted. A usted command is
+  unambiguous. A tú command is spelled like the third person ("Guarda"
+  also means "it saves"), so in a memory it counts only where the source
+  sentence is a command too, and on a website it can be a description.
+  Read the two together: many tú commands and no usted command confirms
+  tú; a real number of usted commands beside tú pronouns means the
+  translations are mixed. Portuguese, Italian, Polish and Turkish mark the
+  form in the verb as well, and the script does not read their verbs yet:
+  open the samples and read ten commands.
 - **Japanese and Korean** are counted by sentence ending. Labels and
   headings have no ending and are not counted. In Korean, requests ending
   in -세요 are set aside, because both the 합니다 and the 해요 style use
@@ -60,12 +67,21 @@ in 10, in every language that met it.
 
 ## Glossary against the memory
 
-"Followed in 91% of 1,240 segments" tells you how much to trust the
-memory as a second source for terms. The table of terms the memory
-translates another way has three explanations: the glossary is newer than
-the translations, the term has two meanings, or the word is inflected and
-the simple match missed it (German and Slavic languages most of all).
-Read the example pair before calling it an error.
+The summary gives two figures: segments that use the glossary's wording
+exactly as written, and segments that use it inflected or as a compound
+("Passwort" in the glossary, "Passwörter" or "Passwort-Manager" in the
+translation). The second compares the first letters of each word, so it
+is a close guess and can miss a separable verb ("anmelden" against
+"Melden Sie sich an") or accept a different word with the same stem.
+
+A term with two entries, one as a noun and one as a verb, is one row: a
+segment follows the glossary if it uses either wording.
+
+The table of terms the memory translates another way has three
+explanations: the glossary is newer than the translations, the term has a
+meaning the glossary does not cover ("sign" as in "sign in"), or the
+match missed an inflected form. Read the example pair before calling it
+an error.
 
 The glossary still wins. Write its wording, and list the terms followed
 under 80% as questions.

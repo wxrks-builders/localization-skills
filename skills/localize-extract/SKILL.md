@@ -93,7 +93,7 @@ Write the measurement next to what it supports, so a reviewer can check it
 without rerunning anything:
 
 ```markdown
-- es: tú (memory: 77 of 80 marked segments; site: 139 of 141)
+- es: tú (memory: 77 of 80 marked segments, 79 tú commands and no usted command)
 - Never translate: Tally Plus (kept in 4 of 4 languages, 2 source segments)
 ```
 
@@ -200,12 +200,15 @@ glossaries, and a folder of Markdown pages as a website. It writes
 
 It reports, per language: segments and words; how the reader is addressed
 (tú or usted, du or Sie, tu or vous, você or tu, です/ます, 합니다, 您, and
-more), with example pairs; Brazilian or European Portuguese, Simplified or
+more), with example pairs; for Spanish, the commands that open a sentence
+("Guarda" or "Guarde"), because Spanish drops the pronoun and the verb
+carries the form; Brazilian or European Portuguese, Simplified or
 Traditional Chinese; quotation marks, thousands and decimal separators,
 spacing before punctuation; and how much longer translations run. Across
 languages: names kept as written everywhere, names each language handled
-its own way, how often the memory follows the glossary and where it
-doesn't, and the wording that goes with a term.
+its own way, how often the memory follows the glossary (as written, and in
+an inflected or compound form) and where it doesn't, and the wording that
+goes with a term.
 
 - `--terms "workspace, invoice"` looks up how those terms are translated
   when there is no glossary. Without a glossary and without `--terms`, it

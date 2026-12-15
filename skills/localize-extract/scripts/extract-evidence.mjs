@@ -149,6 +149,8 @@ export function parseTbx(text) {
         (entry.terms[lang] ||= []).push(t);
         const st = tig[2].match(/<termNote\b[^>]*type\s*=\s*"(?:administrativeStatus|usageStatus|normativeAuthorization)"[^>]*>([\s\S]*?)<\/termNote>/i);
         if (st) (entry.status[lang] ||= {})[t] = segText(st[1]);
+        const pos = tig[2].match(/<termNote\b[^>]*type\s*=\s*"partOfSpeech"[^>]*>([\s\S]*?)<\/termNote>/i);
+        if (pos && !entry.pos) entry.pos = segText(pos[1]);
         if (!entry.note) { const d = tig[2].match(/<descrip\b[^>]*type\s*=\s*"definition"[^>]*>([\s\S]*?)<\/descrip>/i) || ls[3].match(/<descrip\b[^>]*type\s*=\s*"definition"[^>]*>([\s\S]*?)<\/descrip>/i); if (d) entry.note = segText(d[1]); }
       }
     }
@@ -204,6 +206,7 @@ export function glossaryFromCsv(text, source = '') {
   const termCol = header.findIndex((h) => /^(term|source|source term)$/i.test(h));
   const noteCol = header.findIndex((h) => /^(notes?|description|definition|comment|context)$/i.test(h));
   const statusCol = header.findIndex((h) => /^(status|forbidden|do not translate|dnt|non-translatable)$/i.test(h));
+  const posCol = header.findIndex((h) => /^(pos|part of speech)$/i.test(h));
   const srcLang = normTag(source) || (termCol >= 0 ? 'source' : langCols[0][0]);
   const entries = [];
   for (const r of rows.slice(1)) {
@@ -211,6 +214,7 @@ export function glossaryFromCsv(text, source = '') {
     if (termCol >= 0 && (r[termCol] || '').trim()) entry.terms[srcLang] = [(r[termCol] || '').trim()];
     for (const [lang, i] of langCols) if ((r[i] || '').trim()) (entry.terms[lang] ||= []).push(...r[i].split(/\s*\|\s*/).map((t) => t.trim()).filter(Boolean));
     if (statusCol >= 0 && (r[statusCol] || '').trim()) entry.flag = r[statusCol].trim();
+    if (posCol >= 0 && (r[posCol] || '').trim()) entry.pos = r[posCol].trim();
     if (Object.keys(entry.terms).length) entries.push(entry);
   }
   return entries;
@@ -282,6 +286,45 @@ export const FORMALITY = {
   } },
 };
 const SECOND_PERSON = { en: /\b(you|your|yours|yourself|you['’](?:re|ll|ve|d))\b/i };
+
+// Spanish drops the pronoun, so the verb carries the form: "Guarda los cambios" is tú, "Guarde los
+// cambios" is usted. Each pair is the command for tú and for usted of a verb interfaces use. Verbs
+// whose tú command is also a common noun or adjective (cuenta, prueba, descarga, activa, marca) are
+// left out. A first measure, for Spanish only.
+const ES_COMMANDS = ('guarda/guarde abre/abra escribe/escriba añade/añada agrega/agregue selecciona/seleccione elige/elija haz/haga ' +
+  'introduce/introduzca ingresa/ingrese inicia/inicie cierra/cierre pega/pegue sube/suba envía/envíe elimina/elimine borra/borre ' +
+  'edita/edite cambia/cambie usa/use utiliza/utilice comprueba/compruebe verifica/verifique revisa/revise confirma/confirme ' +
+  'cancela/cancele continúa/continúe vuelve/vuelva intenta/intente desactiva/desactive conecta/conecte comparte/comparta ' +
+  'exporta/exporte importa/importe instala/instale actualiza/actualice configura/configure pulsa/pulse lee/lea obtén/obtenga ' +
+  'empieza/empiece comienza/comience contacta/contacte acepta/acepte permite/permita mueve/mueva arrastra/arrastre suelta/suelte ' +
+  'rellena/rellene descubre/descubra explora/explore gestiona/gestione administra/administre traduce/traduzca pide/pida ' +
+  'solicita/solicite recibe/reciba mantén/mantenga pon/ponga ten/tenga sigue/siga recuerda/recuerde aprende/aprenda conoce/conozca ' +
+  'encuentra/encuentre oculta/oculte quita/quite deja/deje toma/tome responde/responda ' +
+  'únete/únase regístrate/regístrese suscríbete/suscríbase asegúrate/asegúrese inténtalo/inténtelo pruébalo/pruébelo ' +
+  'descárgalo/descárguelo contáctanos/contáctenos escríbenos/escríbanos cuéntanos/cuéntenos dinos/díganos').split(' ').map((p) => p.split('/'));
+const commandRe = (forms) => new RegExp(`(?:^|[.!?…:]\\s+)[¡¿"“«(\\s]*(?:${[...new Set(forms)].join('|')})(?![\\p{L}])`, 'iu');
+const COMMANDS = { es: { 'tú': commandRe(ES_COMMANDS.map((p) => p[0])), 'usted': commandRe(ES_COMMANDS.map((p) => p[1])) } };
+// "Save the file" is a command; "Saves the file" describes. Only the first kind tells tú from a third person.
+const sourceIsCommand = (src) => { const first = (strip(src).trim().match(/^[^\p{L}]*(\p{L}+)/u) || [])[1] || ''; return /^\p{Lu}/u.test(first) && (!/s$/.test(first) || /(ss|us)$/.test(first)); };
+
+export function measureCommands(lang, units) {
+  const spec = COMMANDS[base(lang)];
+  if (!spec) return null;
+  const counts = {}, examples = {};
+  for (const form of Object.keys(spec)) { counts[form] = 0; examples[form] = []; }
+  for (const u of units) {
+    const text = strip(u.text);
+    for (const [form, re] of Object.entries(spec)) {
+      if (!re.test(text)) continue;
+      // The tú command is spelled like the third person ("Guarda" also means "it saves"), so with a
+      // source beside it we count it only when the source is a command too.
+      if (form === 'tú' && u.src != null && !sourceIsCommand(u.src)) continue;
+      counts[form]++;
+      if (examples[form].length < 3) examples[form].push(u.src ? { source: clip(u.src), target: clip(u.text) } : { target: clip(u.text) });
+    }
+  }
+  return { counts, examples };
+}
 
 function sentences(text) {
   return text.split(/(?<=[。．.!?！？])\s*|\n+/u).map((s) => s.replace(/[\s。．.!?！？、,)）」』"”']+$/u, '').trim()).filter(Boolean);
@@ -566,27 +609,58 @@ export function termCandidates(pairs, { min = 5, limit = 30 } = {}) {
 
 const RETIRED = /forbidden|deprecated|superseded|notRecommended|not recommended|do not use/i;
 
+// "Passwort" also covers "Passwörter", and "Websitedaten" covers "Website-Daten": fold accents
+// and hyphens, then compare each word of the term by its stem. A guess, so it is counted apart.
+const fold = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss');
+const stemOf = (word) => word.slice(0, Math.max(4, word.length - 3));
+export function usesInflected(target, term, lang) {
+  if (SPACELESS.has(base(lang))) return false;
+  const t = fold(target);
+  const joined = fold(term).replace(/[\s-]+/g, '');
+  if (joined.length >= 6 && t.replace(/[\s-]+/g, '').includes(joined)) return true;
+  const have = t.match(/[\p{L}\p{N}]+/gu) || [];
+  const parts = fold(term).match(/[\p{L}\p{N}]+/gu) || [];
+  return parts.length > 0 && parts.every((w) => (w.length < 4 ? have.includes(w) : have.some((h) => h.startsWith(stemOf(w)))));
+}
+
 export function glossaryUse(byLang, entries, source) {
-  const out = [];
   const src = base(source);
+  // A term can have one entry as a noun and another as a verb. Using either wording follows the glossary.
+  const grouped = new Map();
   for (const e of entries) {
     const srcKey = Object.keys(e.terms).find((l) => base(l) === src) || (e.terms.source ? 'source' : null);
     if (!srcKey) continue;
     const term = e.terms[srcKey][0];
-    const re = termRe(term);
-    const row = { term, note: e.note || '', flag: e.flag || '', perLang: {} };
+    let g = grouped.get(term.toLowerCase());
+    if (!g) grouped.set(term.toLowerCase(), (g = { term, notes: [], pos: [], flag: '', wanted: {}, retired: {} }));
+    if (e.note && !g.notes.includes(e.note)) g.notes.push(e.note);
+    if (e.pos && !g.pos.includes(e.pos)) g.pos.push(e.pos);
+    if (e.flag) g.flag = e.flag;
+    for (const [lang, list] of Object.entries(e.terms)) {
+      if (lang === srcKey) continue;
+      for (const t of list) {
+        const bucket = RETIRED.test(e.status?.[lang]?.[t] || '') ? g.retired : g.wanted;
+        if (!(bucket[lang] ||= []).includes(t)) bucket[lang].push(t);
+      }
+    }
+  }
+  const out = [];
+  for (const g of grouped.values()) {
+    const re = termRe(g.term);
+    const row = { term: g.term, note: g.notes.join(' / '), pos: g.pos.join(', '), flag: g.flag, perLang: {} };
+    const glossLangs = [...new Set([...Object.keys(g.wanted), ...Object.keys(g.retired)])];
     for (const [lang, pairs] of Object.entries(byLang)) {
-      const gKey = Object.keys(e.terms).find((l) => normTag(l) === lang) || Object.keys(e.terms).find((l) => base(l) === base(lang) && l !== srcKey);
+      const gKey = glossLangs.find((l) => normTag(l) === lang) || glossLangs.find((l) => base(l) === base(lang));
       if (!gKey) continue;
-      // A wording the glossary marks as forbidden or deprecated is the opposite of wanted.
-      const retired = e.terms[gKey].filter((t) => RETIRED.test(e.status?.[gKey]?.[t] || ''));
-      const wanted = e.terms[gKey].filter((t) => !retired.includes(t));
+      const wanted = g.wanted[gKey] || [], retired = g.retired[gKey] || [];
       const has = (p, list) => list.some((t) => p.tgt.toLowerCase().includes(t.toLowerCase()));
       const hits = pairs.filter((p) => re.test(strip(p.src)));
       const followed = hits.filter((p) => has(p, wanted));
-      const miss = hits.find((p) => !followed.includes(p));
-      row.perLang[lang] = { wanted, retired, uses: hits.length, followed: followed.length, usesRetired: hits.filter((p) => has(p, retired)).length, miss: miss ? { source: clip(miss.src), target: clip(miss.tgt) } : null };
+      const inflected = hits.filter((p) => !followed.includes(p) && wanted.some((t) => usesInflected(p.tgt, t, lang)));
+      const miss = hits.find((p) => !followed.includes(p) && !inflected.includes(p));
+      row.perLang[lang] = { wanted, retired, uses: hits.length, followed: followed.length, inflected: inflected.length, usesRetired: hits.filter((p) => has(p, retired)).length, miss: miss ? { source: clip(miss.src), target: clip(miss.tgt) } : null };
     }
+    for (const l of glossLangs) if (!Object.keys(row.perLang).some((k) => base(k) === base(l))) row.perLang[normTag(l)] = { wanted: g.wanted[l] || [], retired: g.retired[l] || [], uses: 0, followed: 0, inflected: 0, usesRetired: 0, miss: null };
     out.push(row);
   }
   return out;
@@ -746,6 +820,7 @@ export function analyze({ inputs = [], site = '', terms = [], source = '', min =
       sourceWords: pairs.reduce((n, p) => n + words(p.src).length, 0),
       sameAsSource: pairs.length - translated.length,
       formality: measureFormality(lang, translated.map((p) => ({ text: p.tgt, src: p.src, addressed: addressed ? addressed.test(p.src) : true }))),
+      commands: measureCommands(lang, translated.map((p) => ({ text: p.tgt, src: base(srcLang) === 'en' ? p.src : null }))),
       region: measureRegion(lang, translated.map((p) => p.tgt)),
       conventions: measureConventions(lang, translated),
       length: measureLength(translated),
@@ -757,9 +832,9 @@ export function analyze({ inputs = [], site = '', terms = [], source = '', min =
     const anyLang = Object.entries(byLang).sort((a, b) => b[1].length - a[1].length)[0][1];
     if (glossary.length) {
       const rows = glossaryUse(byLang, glossary, srcLang);
-      let uses = 0, followed = 0;
-      for (const r of rows) for (const p of Object.values(r.perLang)) { uses += p.uses; followed += p.followed; }
-      result.glossary = { entries: glossary.length, uses, followed, rows };
+      let uses = 0, followed = 0, inflected = 0;
+      for (const r of rows) for (const p of Object.values(r.perLang)) { uses += p.uses; followed += p.followed; inflected += p.inflected; }
+      result.glossary = { entries: glossary.length, terms: rows.length, uses, followed, inflected, rows };
     }
     if (terms.length) result.terms = renderings(byLang, terms);
     if (!glossary.length && !terms.length && base(srcLang) === 'en') {
@@ -767,7 +842,8 @@ export function analyze({ inputs = [], site = '', terms = [], source = '', min =
       result.termCandidates = { list: cands, renderings: renderings(byLang, cands.map((c) => c.term)) };
     }
   } else if (glossary.length) {
-    result.glossary = { entries: glossary.length, uses: 0, followed: 0, rows: glossaryUse({}, glossary, srcLang) };
+    const rows = glossaryUse({}, glossary, srcLang);
+    result.glossary = { entries: glossary.length, terms: rows.length, uses: 0, followed: 0, inflected: 0, rows };
   }
   if (glossary.length) {
     result.glossaryLanguages = [...new Set(glossary.flatMap((e) => Object.keys(e.terms)))].sort();
@@ -791,6 +867,7 @@ export function analyze({ inputs = [], site = '', terms = [], source = '', min =
         inSourceLanguage: untranslated[lang] || 0,
         words: blocks.reduce((n, b) => n + words(b).length, 0),
         formality: measureFormality(lang, blocks.map((b) => ({ text: b, addressed: false }))),
+        commands: measureCommands(lang, blocks.map((b) => ({ text: b }))),
         region: measureRegion(lang, blocks),
         conventions: measureConventions(lang, blocks.map((b) => ({ src: '', tgt: b }))),
       };
@@ -858,7 +935,14 @@ function formalityLines(langs, addressedNote) {
     lines.push(`| ${lang} | ${f.leading} | ${f.share}% | ${cell(tally(f.counts))} | ${fmt(f.marked)} of ${fmt(f.looked)} | ${f.mixed} |`);
     for (const [form, list] of Object.entries(f.examples)) for (const e of list.slice(0, form === f.leading ? 2 : 3)) ex.push(`- ${lang}, ${form}: ${e.source ? `"${e.source}" → ` : ''}"${e.target}"`);
   }
-  return [...lines, '', addressedNote, '', 'Examples:', '', ...ex];
+  const cmd = [];
+  for (const [lang, d] of Object.entries(langs)) {
+    if (!d.commands) continue;
+    cmd.push(`- ${lang}: ${tally(d.commands.counts)}`);
+    for (const [form, list] of Object.entries(d.commands.examples)) for (const e of list.slice(0, 2)) cmd.push(`  - ${form}: ${e.source ? `"${e.source}" → ` : ''}"${e.target}"`);
+  }
+  const commands = cmd.length ? ['', 'Commands at the start of a sentence (Spanish only, a first measure). A usted command such as "Guarde" is unambiguous. A tú command such as "Guarda" is spelled like the third person, so in a memory it counts only where the source is a command too, and on a website it can also be a description:', '', ...cmd] : [];
+  return [...lines, '', addressedNote, '', 'Examples:', '', ...ex, ...commands];
 }
 
 export function toMarkdown(r, changes = null) {
@@ -903,12 +987,12 @@ export function toMarkdown(r, changes = null) {
 
     if (r.glossary) {
       const g = r.glossary;
-      L.push('## Glossary against the translation memory', '', `${fmt(g.entries)} glossary entries. Where a source term appears in the memory, the translation uses the glossary's wording in ${fmt(g.followed)} of ${fmt(g.uses)} segments (${pct(g.followed, g.uses)}%).`, '');
+      L.push('## Glossary against the translation memory', '', `${fmt(g.entries)} glossary entries for ${fmt(g.terms)} source terms. Where a source term appears in the memory, the translation uses the glossary's wording as written in ${fmt(g.followed)} of ${fmt(g.uses)} segments (${pct(g.followed, g.uses)}%), and in an inflected or compound form in ${fmt(g.inflected)} more (${pct(g.followed + g.inflected, g.uses)}% together). The inflected count compares word stems, so it is a close guess.`, '');
       const off = [];
-      for (const row of g.rows) for (const [lang, p] of Object.entries(row.perLang)) if (p.uses >= 2 && p.followed / p.uses < 0.8) off.push({ row, lang, p });
+      for (const row of g.rows) for (const [lang, p] of Object.entries(row.perLang)) if (p.uses >= 2 && (p.followed + p.inflected) / p.uses < 0.8) off.push({ row, lang, p });
       if (off.length) {
-        L.push('Terms the memory translates another way at least 1 time in 5:', '', '| Term | Language | Glossary says | Followed | One that differs |', '|---|---|---|---|---|');
-        for (const { row, lang, p } of off.sort((a, b) => b.p.uses - a.p.uses).slice(0, 60)) L.push(`| ${cell(row.term)} | ${lang} | ${cell(p.wanted.join(' / '))} | ${p.followed} of ${p.uses} | ${p.miss ? cell(`"${p.miss.source}" → "${p.miss.target}"`) : ''} |`);
+        L.push('Terms the memory translates another way at least 1 time in 5:', '', '| Term | Language | Glossary says | As written | Inflected | Of | One that differs |', '|---|---|---|---|---|---|---|');
+        for (const { row, lang, p } of off.sort((a, b) => b.p.uses - a.p.uses).slice(0, 60)) L.push(`| ${cell(row.term)}${row.pos ? ` (${cell(row.pos)})` : ''} | ${lang} | ${cell(p.wanted.join(' / '))} | ${p.followed} | ${p.inflected} | ${p.uses} | ${p.miss ? cell(`"${p.miss.source}" → "${p.miss.target}"`) : ''} |`);
         L.push('');
       }
       const old = [];
