@@ -115,8 +115,22 @@ writer must type: « » in French, „ “ in German, 「 」 in Japanese.
 
 Pages are not aligned with their source, so only unambiguous words count
 toward the form of address, and names are the capitalized words that
-appear in every language. A loanword can pass that test ("Software" in
-German). Expect to delete some rows.
+appear in every language.
+
+- **Blocks still in the source language.** A translated site often has
+  pages, menus or headings that were never translated. The script sets
+  them aside (the last column of the table says how many), because
+  English left on a Spanish page says nothing about Spanish. A high number
+  there is a finding of its own.
+- **Uneven samples.** Each language has its own set of pages. A name has
+  to appear in every language, and at least a few times in two thirds of
+  them, so one short crawl does not hide it.
+- **Loanwords.** A word like "Software" in German or "Marketing" in
+  Spanish passes the test. So do page titles left in English. Expect to
+  delete some rows, and trust the ones marked strong more.
+- **Mixed forms of address** are common on sites that grew over years.
+  The examples list the minority form with its text, so the pages can be
+  found and fixed.
 
 ## What changed since the previous run
 
