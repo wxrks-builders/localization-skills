@@ -108,7 +108,7 @@ The agent turns the counts into `LOCALIZATION.md`, leaves empty what the
 exports don't say, and ends with the questions for a reviewer.
 
 We tested it on one of our own apps, which has ten translated languages
-and a `LOCALIZATION.md` written by hand. We turned its translations into
+and a reviewed `LOCALIZATION.md`. We turned its translations into
 one TMX (8,297 segment pairs), hid the file, and scored the result against
 it on 42 points: the ten languages, the form of address in nine of them,
 18 names that are never translated, three product names. The agent's file
