@@ -830,9 +830,15 @@ export function compare(prev, now) {
     }
   }
   for (const term of a.keys()) if (!b.has(term)) changes.push(`Glossary term removed: ${term}`);
-  const top = (r) => { const m = new Map(); for (const src of [r.terms, r.termCandidates?.renderings]) for (const [t, per] of Object.entries(src || {})) for (const [l, v] of Object.entries(per)) if (v.top[0]) m.set(`${t}\u0000${l}`, v.top[0].text); return m; };
+  // Only the terms someone asked for: the automatic list is a hint and moves with every new segment.
+  const top = (r) => { const m = new Map(); for (const [t, per] of Object.entries(r.terms || {})) for (const [l, v] of Object.entries(per)) if (v.top[0]) m.set(`${t}\u0000${l}`, v.top[0].text); return m; };
   const tp = top(prev), tn = top(now);
-  for (const [k, v] of tn) if (tp.has(k) && tp.get(k) !== v) { const [t, l] = k.split('\u0000'); changes.push(`"${t}" in ${l}: most common wording changed from "${tp.get(k)}" to "${v}"`); }
+  for (const [k, v] of tn) {
+    const was = tp.get(k);
+    if (!was || was === v || was.includes(v) || v.includes(was)) continue; // a longer or shorter cut of the same wording is not a change
+    const [t, l] = k.split('\u0000');
+    changes.push(`"${t}" in ${l}: most common wording changed from "${was}" to "${v}"`);
+  }
   return changes;
 }
 
