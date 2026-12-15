@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "localization-skills",
-      "description": "Keep an app ready for every language while your agent builds it. localize-code and localize-design, plus a checker and a pseudo-locale generator.",
+      "description": "Keep an app ready for every language while your agent builds it. localize-code, localize-design and localize-extract, plus a checker, a pseudo-locale generator and an evidence extractor.",
       "version": "1.1.0",
       "source": "./",
       "category": "development",

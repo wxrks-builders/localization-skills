@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<martif type="TBX" xml:lang="en">
+  <text><body>
+    <termEntry id="c1">
+      <descrip type="definition">the shared area a team works in</descrip>
+      <langSet xml:lang="en"><tig><term>workspace</term></tig></langSet>
+      <langSet xml:lang="es"><tig><term>espacio de trabajo</term></tig><tig><term>área de trabajo</term><termNote type="administrativeStatus">deprecatedTerm-admn-sts</termNote></tig></langSet>
+      <langSet xml:lang="de"><tig><term>Arbeitsbereich</term></tig></langSet>
+      <langSet xml:lang="ja"><tig><term>ワークスペース</term></tig></langSet>
+    </termEntry>
+    <termEntry id="c2">
+      <langSet xml:lang="en"><tig><term>invoice</term></tig></langSet>
+      <langSet xml:lang="es"><tig><term>factura</term></tig></langSet>
+      <langSet xml:lang="de"><tig><term>Rechnung</term></tig></langSet>
+      <langSet xml:lang="ja"><tig><term>請求書</term></tig></langSet>
+    </termEntry>
+  </body></text>
+</martif>

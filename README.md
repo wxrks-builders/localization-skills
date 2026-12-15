@@ -2,7 +2,7 @@
 
 # Localization skills for coding agents
 
-Two skills that keep an app ready for every language while your agent builds
+Skills that keep an app ready for every language while your agent builds
 it, plus the file that holds your language decisions.
 
 - **`localize-code`** keeps text out of components, writes whole sentences
@@ -15,6 +15,11 @@ it, plus the file that holds your language decisions.
 - **`LOCALIZATION.md`** is one file at your project root with your
   languages, the names that never get translated, your glossary and your
   tone per language. Both skills read it first.
+- **`localize-extract`** (new, a first version) fills that file from what
+  you already have: a translation memory, a glossary, or your translated
+  website. It measures how each language addresses the reader, which names
+  stay as written and how your terms are translated, and writes each
+  decision with its evidence beside it.
 
 They work with Claude Code, Cursor, Codex, Gemini CLI, GitHub Copilot and any
 agent that reads the open [Agent Skills](https://agentskills.io) format.
@@ -34,9 +39,9 @@ npx skills add wxrks-builders/localization-skills
 /plugin install localization-skills@wxrks
 ```
 
-**By hand:** copy both folders in `skills/` into your project's
-`.claude/skills/` (or your agent's skills folder). Install both: the design
-skill uses the code skill's scripts.
+**By hand:** copy the folders in `skills/` into your project's
+`.claude/skills/` (or your agent's skills folder). Install `localize-code`
+with `localize-design`: the design skill uses the code skill's scripts.
 
 ## Use
 
@@ -67,6 +72,57 @@ in 39 seconds. Look at every language before you ship.
 
 The step-by-step guide, with a video, is
 [How to Localize a Vibe-Coded App With Claude Code](https://wxrks.com/blog/how-to-localize-a-vibe-coded-app).
+
+## If you already translate
+
+A team that has translated for years has made its language decisions
+already. They sit in the translation management system, where a coding
+agent never looks. `localize-extract` brings them over.
+
+Export the translation memory (TMX) and the glossary (TBX or CSV) into a
+folder, then ask:
+
+> Use the localize-extract skill to write LOCALIZATION.md from the exports
+> in localization-exports/.
+
+No access to the translation system? Save each language of your site as
+Markdown, one file per page, and use `--site`.
+
+```bash
+# What do our past translations say?
+node .claude/skills/localize-extract/scripts/extract-evidence.mjs localization-exports/
+
+# The same from the published site
+node .claude/skills/localize-extract/scripts/extract-evidence.mjs --site site-markdown/
+
+# What changed since the last export?
+node .claude/skills/localize-extract/scripts/extract-evidence.mjs localization-exports/ \
+  --previous localization-evidence/evidence.json
+```
+
+The script reads TMX, gettext `.po`, XLIFF, TBX and CSV. It counts, per
+language, how the reader is addressed (tú or usted, du or Sie, です/ます),
+which names every language kept as written, how each term is translated
+and how consistently, and which quotation marks and separators are in use.
+The agent turns the counts into `LOCALIZATION.md`, leaves empty what the
+exports don't say, and ends with the questions for a reviewer.
+
+We tested it on one of our own apps, which has ten translated languages
+and a `LOCALIZATION.md` written by hand. We turned its translations into
+one TMX (8,297 segment pairs), hid the file, and scored the result against
+it on 42 points: the ten languages, the form of address in nine of them,
+18 names that are never translated, three product names. The agent's file
+got 38, in about a minute. Three of the four it missed are names that
+never appear in the translations. The fourth is a word the Korean
+translation writes two ways, which the skill reported as a question. The
+script's first run scored 21: it did not see a Latin name written next to
+Japanese or Korean characters. That is fixed and tested.
+
+It is a first version. It does not read verbs, so a language that marks
+formality only in verb endings shows few markers. It measures Arabic,
+Hebrew, Polish and Turkish formality not at all. On a website it finds
+voice and names, not terms. Everything it writes is marked as measured
+until a person who speaks the language confirms it.
 
 ## Two scripts
 
@@ -161,6 +217,11 @@ skills/
   localize-design/
     SKILL.md
     references/                   text length, rtl, type, forms, images and symbols
+  localize-extract/
+    SKILL.md
+    assets/project-skill/         template for a project language skill
+    references/                   what to export, reading the evidence
+    scripts/extract-evidence.mjs
 examples/LOCALIZATION.md          a filled example
 examples/agency/                  an agency's package for one client: review method, glossary, terminology check
 research/                         what the most popular skill packs say about languages

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { pseudoMessage, tokenize, expansionFor } from '../skills/localize-code/scripts/pseudo-locale.mjs';
+import { analyze, compare, toMarkdown, parseTmx, parseTbx, glossaryFromCsv, measureFormality, readText, mdBlocks } from '../skills/localize-extract/scripts/extract-evidence.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checker = join(here, '../skills/localize-code/scripts/check-i18n.mjs');
@@ -156,4 +157,148 @@ test('pseudo-locale keeps never-translate names and uses letters every font has'
 test('check-i18n --strict fails when something needs fixing', () => {
   const { status } = run('vibe-app', '--strict');
   assert.equal(status, 1);
+});
+
+// ---------------------------------------------------------------- localize-extract
+
+const extractor = join(here, '../skills/localize-extract/scripts/extract-evidence.mjs');
+const fx = (name) => join(here, 'fixtures/extract', name);
+
+test('extract-evidence reads a TMX: languages, inline codes, entities, and UTF-16 files', () => {
+  const { srclang, units } = parseTmx(readText(fx('memory.tmx')));
+  assert.equal(srclang, 'en');
+  assert.equal(units.length, 17);
+  const coded = units.find((u) => u.en.startsWith('Tally Plus includes'));
+  assert.equal(coded.en, 'Tally Plus includes priority support & exports.', 'formatting codes dropped, entity decoded');
+  const dir = mkdtempSync(join(tmpdir(), 'tmx16-'));
+  const xml = '<tmx><header srclang="en-us"/><body><tu><tuv xml:lang="EN-US"><seg>Save</seg></tuv><tuv lang="pt_br"><seg>Salvar</seg></tuv></tu></body></tmx>';
+  writeFileSync(join(dir, 'm.tmx'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, 'utf16le')]));
+  const r = analyze({ inputs: [join(dir, 'm.tmx')] });
+  assert.deepEqual(Object.keys(r.languages), ['pt-BR']);
+  assert.equal(r.source, 'en-US');
+});
+
+test('extract-evidence measures how each language addresses the reader, with examples', () => {
+  const r = analyze({ inputs: [fx('memory.tmx')] });
+  assert.deepEqual(Object.keys(r.languages), ['de', 'es', 'ja']);
+  assert.equal(r.languages.es.formality.leading, 'tú');
+  assert.equal(r.languages.es.formality.counts.usted, 0, '"su propia numeración" is third person: the source has no "you"');
+  assert.equal(r.languages.de.formality.leading, 'Sie');
+  assert.equal(r.languages.de.formality.share, 100);
+  assert.equal(r.languages.ja.formality.leading, 'です/ます');
+  assert.ok(r.languages.es.formality.examples['tú'][0].source, 'each count comes with a pair to check');
+  assert.deepEqual(r.rtl, []);
+});
+
+test('extract-evidence lets a weak marker count only where the source speaks to the reader, and never against a strong one', () => {
+  const es = (text, addressed) => measureFormality('es', [{ text, addressed }]).counts;
+  assert.equal(es('Guarde su trabajo.', true).usted, 1);
+  assert.equal(es('Cada equipo tiene su espacio.', false).usted, 0);
+  assert.deepEqual(es('Puedes ver tu informe y su total.', true), { 'tú': 1, usted: 0, vosotros: 0 });
+  const ko = measureFormality('ko', [{ text: '보고서를 저장했습니다. 파일을 선택하세요.', addressed: true }]);
+  assert.equal(ko.counts['합니다'], 1);
+  assert.equal(ko.counts['해요'], 0, 'a request ending in -세요 goes with either style');
+  assert.equal(ko.neutral, 1);
+});
+
+test('extract-evidence finds names kept as written, next to other scripts too, and names each language handled its own way', () => {
+  const r = analyze({ inputs: [fx('memory.tmx')] });
+  const always = r.names.always.map((n) => n.name);
+  assert.deepEqual(always, ['Tally', 'tallyflow', 'Tally Plus']);
+  assert.ok(r.names.always.every((n) => n.strong), 'Japanese kept them too');
+  const inbox = r.names.sometimes.find((n) => n.name === 'Smart Inbox');
+  assert.deepEqual(inbox.per, { es: [0, 3], de: [3, 3], ja: [3, 3] });
+  assert.ok(!always.includes('Settings') && !always.includes('Open'), 'a capitalized word that was translated is not a name');
+});
+
+test('extract-evidence reads punctuation and number conventions from the pairs', () => {
+  const r = analyze({ inputs: [fx('memory.tmx')] });
+  assert.deepEqual(r.languages.de.conventions.quotes, { '„…“': 1 });
+  assert.deepEqual(r.languages.es.conventions.quotes, { '«…»': 1 });
+  assert.deepEqual(r.languages.ja.conventions.quotes, { '「…」': 1 });
+  assert.deepEqual(r.languages.de.conventions.thousands, { 'period (1.234)': 1 });
+  assert.deepEqual(r.languages.ja.conventions.thousands, { 'comma (1,234)': 1 });
+});
+
+test('extract-evidence checks a TBX glossary against the memory and reports retired wordings still in use', () => {
+  const entries = parseTbx(readText(fx('glossary.tbx')));
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].note, 'the shared area a team works in');
+  const r = analyze({ inputs: [fx('memory.tmx'), fx('glossary.tbx')] });
+  assert.equal(r.glossary.entries, 2);
+  const ws = r.glossary.rows.find((row) => row.term === 'workspace');
+  assert.deepEqual([ws.perLang.es.followed, ws.perLang.es.uses, ws.perLang.es.usesRetired], [3, 5, 2]);
+  assert.deepEqual(ws.perLang.es.retired, ['área de trabajo']);
+  assert.match(ws.perLang.es.miss.target, /área de trabajo/);
+  assert.deepEqual([ws.perLang.ja.followed, ws.perLang.ja.uses], [5, 5]);
+  assert.equal(r.glossaryFlagged.length, 1);
+  assert.match(toMarkdown(r), /"workspace" in es: 2 of 5 segments use "área de trabajo"/);
+});
+
+test('extract-evidence reads a CSV glossary with language names or codes as headers, quotes and semicolons', () => {
+  const entries = glossaryFromCsv(readText(fx('glossary.csv')));
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].note, 'the shared area; one per team');
+  assert.deepEqual(Object.keys(entries[0].terms).sort(), ['de', 'es', 'ja', 'source']);
+  const r = analyze({ inputs: [fx('memory.tmx'), fx('glossary.csv')] });
+  const due = r.glossary.rows.find((row) => row.term === 'due date');
+  assert.deepEqual([due.perLang.es.followed, due.perLang.es.uses], [0, 1], 'the memory says "fecha de vencimiento"');
+  assert.deepEqual(glossaryFromCsv('id,name,price\n1,Pen,2\n'), [], 'a CSV without language columns is not a glossary');
+});
+
+test('extract-evidence finds the wording that goes with a term, whole words in Japanese included', () => {
+  const r = analyze({ inputs: [fx('memory.tmx')], terms: ['workspace', 'invoice'] });
+  assert.equal(r.terms.workspace.de.top[0].text, 'arbeitsbereich');
+  assert.equal(r.terms.workspace.ja.top[0].text, 'ワークスペース');
+  assert.equal(r.terms.invoice.ja.top[0].text, '請求書');
+  assert.equal(r.terms.invoice.es.uses, 7, '"invoices" is counted with "invoice"');
+  assert.equal(r.termCandidates, null, 'asked-for terms replace the automatic list');
+});
+
+test('extract-evidence reads a website export: language by folder or by script, voice, and names in every language', () => {
+  assert.deepEqual(mdBlocks('<!-- source: https://x.test/ -->\n\n# Title **here**\n- [Start](https://x.test/go) now\n\n---\n'), ['Title here', 'Start now']);
+  const r = analyze({ site: fx('site'), min: 2 });
+  assert.deepEqual(Object.keys(r.site.languages), ['en', 'es', 'ja']);
+  assert.equal(r.site.languages.es.formality.leading, 'tú');
+  assert.equal(r.site.languages.ja.formality.leading, 'です/ます');
+  assert.equal(r.site.languages.en.formality, null);
+  assert.deepEqual(r.site.names.map((n) => n.name), ['Tally', 'tallyflow']);
+  assert.ok(r.site.names.every((n) => n.strong));
+});
+
+test('extract-evidence lists what changed since the previous run', () => {
+  const before = analyze({ inputs: [fx('memory.tmx'), fx('glossary.tbx')] });
+  const dir = mkdtempSync(join(tmpdir(), 'extract-next-'));
+  writeFileSync(join(dir, 'memory.tmx'), readText(fx('memory.tmx')).replaceAll('Smart Inbox', 'Bandeja').replaceAll('Sie', 'du').replaceAll('Ihren', 'deinen').replaceAll('Ihrem', 'deinem').replaceAll('Ihre', 'deine').replaceAll('Ihr', 'dein'));
+  writeFileSync(join(dir, 'glossary.tbx'), readText(fx('glossary.tbx')).replace('<term>Rechnung</term>', '<term>Faktura</term>'));
+  const changes = compare(before, analyze({ inputs: [dir] }));
+  assert.ok(changes.includes('de: the leading form of address changed from Sie to du'), changes.join('\n'));
+  assert.ok(changes.includes('Glossary: "invoice" in de changed from "Rechnung" to "Faktura"'), changes.join('\n'));
+  assert.deepEqual(compare(before, before), []);
+});
+
+test('extract-evidence writes evidence.md and evidence.json, and says so when there is nothing to read', () => {
+  const out = mkdtempSync(join(tmpdir(), 'extract-out-'));
+  const r = spawnSync(process.execPath, [extractor, join(here, 'fixtures/extract'), '--site', fx('site'), '--out', out], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Languages: de, es, ja, en/);
+  const md = readFileSync(join(out, 'evidence.md'), 'utf8');
+  for (const heading of ['## What was read', '## How each language addresses the reader', '## Names kept as written', '## Glossary against the translation memory', '## The website', '## What this cannot tell you']) assert.ok(md.includes(heading), heading);
+  assert.equal(JSON.parse(readFileSync(join(out, 'evidence.json'), 'utf8')).version, 1);
+  const again = spawnSync(process.execPath, [extractor, join(here, 'fixtures/extract'), '--site', fx('site'), '--out', out, '--previous', join(out, 'evidence.json')], { encoding: 'utf8' });
+  assert.match(again.stdout, /Nothing changed since the previous run/);
+  assert.equal(spawnSync(process.execPath, [extractor], { encoding: 'utf8' }).status, 2);
+});
+
+test('extract-evidence reads gettext catalogs and XLIFF as a translation memory', () => {
+  const po = analyze({ inputs: [join(here, 'fixtures/flask-app/locales/es')] });
+  assert.deepEqual(Object.keys(po.languages), ['es']);
+  assert.ok(po.languages.es.segments > 0);
+  const dir = mkdtempSync(join(tmpdir(), 'xlf-'));
+  writeFileSync(join(dir, 'v1.xlf'), '<xliff version="1.2"><file source-language="en" target-language="fr-FR"><body><trans-unit id="1"><source>Save your <g id="1">work</g></source><target>Enregistrez votre <g id="1">travail</g></target></trans-unit></body></file></xliff>');
+  writeFileSync(join(dir, 'v2.xlf'), '<xliff version="2.0" srcLang="en" trgLang="de"><file id="f"><unit id="1"><segment><source>Save your work</source><target>Speichern Sie Ihre Arbeit</target></segment></unit></file></xliff>');
+  const r = analyze({ inputs: [dir] });
+  assert.deepEqual(Object.keys(r.languages), ['de', 'fr-FR']);
+  assert.equal(r.languages['fr-FR'].formality.leading, 'vous');
+  assert.equal(r.languages.de.formality.leading, 'Sie');
 });
