@@ -4,7 +4,7 @@ description: Turns the language decisions a team has already made into files a c
 license: MIT
 metadata:
   author: wxrks
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Localize extract
@@ -203,6 +203,12 @@ reads TMX, gettext `.po` and XLIFF as translation pairs, TBX and CSV as
 glossaries, and a folder of Markdown pages as a website. It writes
 `evidence.md` (for people) and `evidence.json` (for the next run) into
 `localization-evidence/`, or the folder given with `--out`.
+
+Inline tags are markup, not words, however the export writes them: as TMX
+or XLIFF elements, or as text marks inside the segment, which some
+translation platforms use (`{1}` where a tag stands alone, `{1>Save<1}`
+around tagged text). Placeholders such as `{name}`, `%s` and ICU plurals
+stay in the examples and are not counted as words either.
 
 It reports, per language: segments and words; how the reader is addressed
 (tú or usted, du or Sie, tu or vous, você or tu, です/ます, 합니다, 您, and

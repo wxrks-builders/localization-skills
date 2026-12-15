@@ -223,7 +223,13 @@ export function glossaryFromCsv(text, source = '') {
 // ---------------------------------------------------------------- text helpers
 
 const PLACEHOLDER = /%\([\w.]+\)[sdif]|%\d*\$?[sdif@]|\{\{[^}]*\}\}|\{[\w.,# ]*\}|<[^>]+>|https?:\/\/\S+|\b[\w.+-]+@[\w-]+\.[\w.-]+\b|&[a-z]+;|(?<![\p{L}\p{N}])(?:[\w-]+\.)+(?:com|org|net|io|app|dev|co|ai|md|json|csv|zip|html|txt|pdf)\b(?:\/[^\s)]*)?|(?<![\p{L}\p{N}<])\/[a-z0-9][\w\/.-]*/gu;
-const strip = (s) => s.replace(PLACEHOLDER, ' ');
+// Some translation platforms write inline tags as text marks inside the segment, not as TMX or XLIFF
+// elements: {1} where a tag stands alone, {1>Save<1} around the text a tag wraps. The paired marks
+// are markup, so they go and the text between them stays. {1} stays visible, like any placeholder,
+// and is never counted as a word. Neither form is ICU or printf syntax, which are left as they are.
+const TAG_MARK = /\{\d+>|<\d+\}/g;
+export const dropTagMarks = (s) => s.replace(TAG_MARK, '');
+const strip = (s) => dropTagMarks(s).replace(PLACEHOLDER, ' ');
 const SCRIPTS = {
   ja: /[぀-ヿ]/, ko: /[가-힯]/, zh: /[一-鿿]/, ar: /[؀-ۿ]/, he: /[֐-׿]/,
   ru: /[Ѐ-ӿ]/, uk: /[Ѐ-ӿ]/, el: /[Ͱ-Ͽ]/, th: /[฀-๿]/, hi: /[ऀ-ॿ]/,
@@ -775,7 +781,7 @@ export function analyze({ inputs = [], site = '', terms = [], source = '', min =
   const glossary = [];
   const read = [];
   let srcLang = normTag(source);
-  const push = (lang, src, tgt) => { if (lang && src && tgt) (byLang[lang] ||= []).push({ src, tgt }); };
+  const push = (lang, src, tgt) => { if (lang && src && tgt) (byLang[lang] ||= []).push({ src: dropTagMarks(src), tgt: dropTagMarks(tgt) }); };
 
   for (const file of collect(inputs)) {
     const ext = extname(file).toLowerCase();

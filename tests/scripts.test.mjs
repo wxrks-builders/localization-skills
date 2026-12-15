@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { pseudoMessage, tokenize, expansionFor } from '../skills/localize-code/scripts/pseudo-locale.mjs';
-import { analyze, compare, toMarkdown, parseTmx, parseTbx, parseXliff, glossaryFromCsv, glossaryUse, usesInflected, measureFormality, measureCommands, readText, mdBlocks } from '../skills/localize-extract/scripts/extract-evidence.mjs';
+import { analyze, compare, toMarkdown, parseTmx, parseTbx, parseXliff, glossaryFromCsv, glossaryUse, usesInflected, measureFormality, measureCommands, dropTagMarks, readText, mdBlocks } from '../skills/localize-extract/scripts/extract-evidence.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checker = join(here, '../skills/localize-code/scripts/check-i18n.mjs');
@@ -368,4 +368,35 @@ test('extract-evidence reads a glossary CSV with en and de columns and a part of
 </xliff>`;
   const pairs = parseXliff(xliff);
   assert.deepEqual(pairs.map((p) => [p.src, p.tgt, p.lang]), [['Open in New Tab', 'In neuem Tab öffnen', 'de'], ['Tap & hold', 'Tippen & halten', 'de']]);
+});
+
+test('extract-evidence treats inline tags written as text marks as markup: {1} is a placeholder, {1>Save<1} keeps only its text', () => {
+  assert.equal(dropTagMarks('Click {1>Save<1} to keep your changes.'), 'Click Save to keep your changes.');
+  assert.equal(dropTagMarks('You have {1} new messages.'), 'You have {1} new messages.', 'a standalone mark stays, like any placeholder');
+  for (const kept of ['{count, plural, one {# file} other {# files}}', 'Hello {name}, you have %(n)s and %1$s', '{0} of {1}', 'a < b and 1 > 0']) assert.equal(dropTagMarks(kept), kept);
+
+  const marked = join(here, 'fixtures/extract-marks/text-marks.tmx');
+  const r = analyze({ inputs: [marked] });
+  assert.deepEqual(Object.keys(r.languages), ['es-ES']);
+  const es = r.languages['es-ES'];
+  assert.equal(es.segments, 5);
+  // The same memory with the paired marks taken out by hand counts the same words: no mark is a word.
+  const dir = mkdtempSync(join(tmpdir(), 'marks-'));
+  writeFileSync(join(dir, 'plain.tmx'), readText(marked).replace(/\{\d+&gt;|&lt;\d+\}/g, ''));
+  const plain = analyze({ inputs: [join(dir, 'plain.tmx')] }).languages['es-ES'];
+  assert.equal(es.sourceWords, plain.sourceWords);
+  assert.equal(es.sourceWords, 23);
+  assert.deepEqual(es.length, plain.length);
+  assert.ok(!/\{\d+>|<\d+\}/.test(JSON.stringify(r)), 'no paired mark is left in the evidence');
+  assert.equal(es.formality.leading, 'usted');
+  const shown = Object.values(es.formality.examples).flat().map((e) => e.target);
+  assert.ok(shown.includes('Tiene {1} mensajes nuevos.') || shown.includes('Haga clic en Guardar para conservar sus cambios.'), shown.join(' | '));
+  // one segment in one language is below the usual threshold for a name, so ask for every candidate
+  const names = analyze({ inputs: [marked], min: 1 }).names.always.map((n) => n.name);
+  assert.ok(names.includes('Tally Plus'), 'a name inside paired marks is still found');
+  assert.ok(!names.includes('Save') && !names.some((n) => /\d/.test(n)), names.join(', '));
+
+  const rows = glossaryUse({ es: [{ src: dropTagMarks('Click {1>Save<1} changes'), tgt: dropTagMarks('Guardar {1>los cambios<1}') }] },
+    [{ terms: { en: ['save changes'], es: ['guardar los cambios'] }, note: '', status: {} }], 'en');
+  assert.deepEqual([rows[0].perLang.es.followed, rows[0].perLang.es.uses], [1, 1], 'a term that a mark cut in two still matches');
 });

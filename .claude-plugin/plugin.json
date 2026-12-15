@@ -1,7 +1,7 @@
 {
   "name": "localization-skills",
   "description": "Skills that keep an app ready for every language while your agent builds it: localize-code (text out of components, ICU plurals, Intl formatting, routing, hreflang, translation files in sync), localize-design (layouts that grow, right-to-left mirroring, fonts for every script, forms for every country) and localize-extract (LOCALIZATION.md from your translation memory, glossary or translated website). Includes a checker, a pseudo-locale generator and an evidence extractor.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "wxrks",
     "url": "https://wxrks.com"

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4"><header creationtool="export" creationtoolversion="1.0" segtype="sentence" o-tmf="unknown" adminlang="en" srclang="en-US" datatype="unknown"></header><body>
+<tu tuid="101">
+<tuv xml:lang="en-US">
+<prop type="created_at">1797355778117</prop>
+<prop type="reviewed">false</prop>
+<seg>Sign in to continue.</seg></tuv>
+<tuv xml:lang="es-ES">
+<prop type="created_at">1797355778117</prop>
+<prop type="reviewed">false</prop>
+<seg>Inicie sesión para continuar.</seg></tuv>
+</tu>
+<tu tuid="102">
+<tuv xml:lang="en-US">
+<prop type="reviewed">false</prop>
+<seg>You have {1} new messages.</seg></tuv>
+<tuv xml:lang="es-ES">
+<prop type="reviewed">false</prop>
+<seg>Tiene {1} mensajes nuevos.</seg></tuv>
+</tu>
+<tu tuid="103">
+<tuv xml:lang="en-US">
+<prop type="reviewed">false</prop>
+<seg>Click {1&gt;Save&lt;1} to keep your changes.</seg></tuv>
+<tuv xml:lang="es-ES">
+<prop type="reviewed">false</prop>
+<seg>Haga clic en {1&gt;Guardar&lt;1} para conservar sus cambios.</seg></tuv>
+</tu>
+<tu tuid="104">
+<tuv xml:lang="en-US">
+<prop type="reviewed">false</prop>
+<seg>{1&gt;Tally Plus&lt;1} can&apos;t open {2&gt;%(name)s&lt;2} yet.</seg></tuv>
+<tuv xml:lang="es-ES">
+<prop type="reviewed">false</prop>
+<seg>{1&gt;Tally Plus&lt;1} aún no puede abrir {2&gt;%(name)s&lt;2}.</seg></tuv>
+</tu>
+<tu tuid="105">
+<tuv xml:lang="en-US">
+<prop type="reviewed">false</prop>
+<seg>{count, plural, one {# file is ready} other {# files are ready}}</seg></tuv>
+<tuv xml:lang="es-ES">
+<prop type="reviewed">false</prop>
+<seg>{count, plural, one {# archivo está listo} other {# archivos están listos}}</seg></tuv>
+</tu>
+</body></tmx>
